@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::epub::EpubMetadata;
 use crate::fs_utils::{
-    ensure_dir, hidden_process_command, lock_epub_cache, normalize_local_file_path,
+    confined_path, ensure_dir, hidden_process_command, lock_epub_cache, normalize_local_file_path,
     sanitize_filename_part,
 };
 use crate::library::library_data_dir;
@@ -353,7 +353,7 @@ pub fn rename_library_font(
         return Err("字体名称不能为空".to_string());
     }
 
-    let font_path = library_fonts_dir(&app)?.join(&file_name);
+    let font_path = confined_path(&library_fonts_dir(&app)?, &file_name)?;
     if !font_path.exists() || !font_path.is_file() {
         return Err("字体文件不存在".to_string());
     }
@@ -366,7 +366,7 @@ pub fn rename_library_font(
 
 #[tauri::command]
 pub fn delete_library_font(app: tauri::AppHandle, file_name: String) -> Result<(), String> {
-    let font_path = library_fonts_dir(&app)?.join(&file_name);
+    let font_path = confined_path(&library_fonts_dir(&app)?, &file_name)?;
     if !font_path.exists() || !font_path.is_file() {
         return Err("字体文件不存在".to_string());
     }

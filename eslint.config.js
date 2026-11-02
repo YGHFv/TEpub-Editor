@@ -16,6 +16,7 @@ export default ts.config(
         ...globals.browser,
         ...globals.node,
         __TEPUB_TARGET__: "readonly",
+        __TEPUB_VERSION__: "readonly",
       },
     },
   },
@@ -40,6 +41,12 @@ export default ts.config(
     },
   },
   {
+    files: ["**/*.svelte"],
+    // This TS rule cannot classify Svelte's synthetic scope definitions.
+    // Keep it for .ts files; svelte-check still checks component declarations.
+    rules: { "@typescript-eslint/no-unused-vars": "off" },
+  },
+  {
     ignores: [
       "node_modules/",
       "build/",
@@ -49,6 +56,8 @@ export default ts.config(
       "server/",
       "static/",
       ".dev-logs/",
+      ".codex-logs/",
+      ".codex-ref/",
     ],
   },
 );

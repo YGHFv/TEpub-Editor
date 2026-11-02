@@ -294,18 +294,14 @@
     .fr-input:focus {
         outline: none;
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
+        box-shadow: var(--focus-ring);
     }
 
     .fr-btn {
         padding: 4px 8px;
         border: 1px solid var(--color-border-strong);
         border-radius: var(--radius-xs);
-        background: linear-gradient(
-            to bottom,
-            var(--color-surface),
-            var(--color-border)
-        );
+        background: var(--color-surface);
         cursor: pointer;
         font-size: 12px;
         display: flex;
@@ -319,11 +315,7 @@
     }
 
     .fr-btn:hover {
-        background: linear-gradient(
-            to bottom,
-            var(--color-surface-soft),
-            var(--color-border)
-        );
+        background: var(--color-hover);
         border-color: var(--color-muted);
     }
 
@@ -332,16 +324,12 @@
     }
 
     .fr-danger {
-        background: linear-gradient(
-            to bottom,
-            var(--color-warning-soft),
-            #ffddcc
-        );
-        border-color: var(--color-warning);
+        background: var(--color-danger-soft);
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
     }
 
     .fr-danger:hover {
-        background: linear-gradient(to bottom, #ffe6d9, #ffcc99);
+        background: var(--color-danger-soft);
     }
 
     .fr-options {
@@ -385,7 +373,7 @@
     .fr-options
         :global(.fr-custom-select .custom-select-trigger:focus-visible) {
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
+        box-shadow: var(--focus-ring);
     }
 
     .fr-options :global(.fr-custom-select .custom-select-menu) {
@@ -445,22 +433,14 @@
         border-left: none;
         border-top-right-radius: 4px;
         border-bottom-right-radius: 4px;
-        background: linear-gradient(
-            to bottom,
-            var(--color-surface),
-            var(--color-border)
-        );
+        background: var(--color-surface);
         cursor: pointer;
         font-size: 10px;
         color: var(--color-muted);
     }
 
     .fr-dropdown-btn:hover {
-        background: linear-gradient(
-            to bottom,
-            var(--color-surface-soft),
-            var(--color-border)
-        );
+        background: var(--color-hover);
     }
 
     .fr-history-dropdown {
@@ -515,7 +495,7 @@
     }
 
     .fr-history-del:hover {
-        background: #ffdddd;
+        background: var(--color-danger-soft);
         color: var(--color-danger);
     }
 
@@ -524,8 +504,6 @@
         background: var(--color-surface);
         border-top: 1px solid var(--color-border-strong);
         padding: 9px 12px;
-        box-shadow: 0 -8px 20px
-            color-mix(in srgb, var(--color-border) 42%, transparent);
         backdrop-filter: none;
     }
 
@@ -593,13 +571,13 @@
 
     .fr-danger {
         background: var(--color-danger-soft);
-        border-color: rgba(215, 68, 82, 0.3);
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
         color: var(--color-danger);
     }
 
     .fr-danger:hover {
         background: var(--color-danger-soft);
-        border-color: rgba(215, 68, 82, 0.42);
+        border-color: color-mix(in srgb, var(--color-danger) 42%, transparent);
     }
 
     .fr-message {

@@ -390,7 +390,8 @@
     }
 
     .tag-chip-remove:hover {
-        background: rgba(0, 0, 0, 0.15);
+        /* 跟着 chip 文字色走：浅 chip 与实心 tier chip、深浅主题下都有反馈 */
+        background: color-mix(in srgb, currentColor 16%, transparent);
         opacity: 1;
     }
 
@@ -491,8 +492,8 @@
     }
 
     .tier-opt.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
         border-color: var(--color-accent);
     }
 

@@ -133,14 +133,14 @@
         margin-left: auto;
     }
     .btn-primary {
-        background: var(--gradient-accent);
+        background: var(--color-accent);
         color: var(--color-accent-contrast);
-        border-color: transparent;
+        border-color: var(--color-accent);
     }
     .btn-save-modified {
         background: var(--color-danger);
         color: var(--color-accent-contrast);
-        border-color: transparent;
+        border-color: var(--color-danger);
     }
 
     .proof-tool-btn {
@@ -156,11 +156,7 @@
         min-width: 38px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;
@@ -196,7 +192,6 @@
         background: var(--color-surface-raised);
         border-bottom: 1px solid var(--color-border);
         box-shadow: var(--shadow-xs);
-        backdrop-filter: blur(18px) saturate(1.15);
     }
 
     .btn-group {
@@ -204,8 +199,8 @@
     }
 
     .btn-primary {
-        background: var(--gradient-accent);
-        border-color: transparent;
+        background: var(--color-accent);
+        border-color: var(--color-accent);
         color: var(--color-accent-contrast);
         box-shadow: none;
     }
@@ -217,8 +212,8 @@
     }
 
     .btn-save-modified {
-        background: var(--gradient-danger);
-        border-color: transparent;
-        color: var(--color-surface);
+        background: var(--color-danger);
+        border-color: var(--color-danger);
+        color: var(--color-accent-contrast);
     }
 </style>

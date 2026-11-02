@@ -132,16 +132,51 @@ async function requestJson<T>(
   return text ? (JSON.parse(text) as T) : (undefined as T);
 }
 
-function localUsers() {
-  return readJson<
-    Record<string, { password: string; settings: Record<string, any> }>
-  >(localStorage, LOCAL_USERS_KEY, {});
+interface LocalUser {
+  password?: string;
+  passwordHash?: string;
+  passwordSalt?: string;
+  settings: Record<string, any>;
 }
 
-function saveLocalUsers(
-  users: Record<string, { password: string; settings: Record<string, any> }>,
-) {
+function localUsers() {
+  return readJson<Record<string, LocalUser>>(localStorage, LOCAL_USERS_KEY, {});
+}
+
+function saveLocalUsers(users: Record<string, LocalUser>) {
   writeJson(localStorage, LOCAL_USERS_KEY, users);
+}
+
+async function localPasswordHash(
+  password: string,
+  salt: string,
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      iterations: 210_000,
+      salt: Uint8Array.from(salt.match(/.{2}/g) || [], (pair) =>
+        parseInt(pair, 16),
+      ),
+    },
+    key,
+    256,
+  );
+  return Array.from(new Uint8Array(bits), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+function allowLocalAccountFallback(error: unknown) {
+  return import.meta.env.DEV && !(error as Error & { status?: number }).status;
 }
 
 async function localRegister(
@@ -151,8 +186,14 @@ async function localRegister(
   const key = username.toLowerCase();
   const users = localUsers();
   if (users[key]) throw new Error("账号已存在。");
-  users[key] = { password, settings: {} };
-  saveLocalUsers(users);
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const hash = await localPasswordHash(password, salt);
+  const current = localUsers();
+  if (current[key]) throw new Error("账号已存在。");
+  current[key] = { passwordHash: hash, passwordSalt: salt, settings: {} };
+  saveLocalUsers(current);
   return { username, token: `local-${key}`, settings: {} };
 }
 
@@ -162,12 +203,34 @@ async function localLogin(
 ): Promise<AuthResponse> {
   const key = username.toLowerCase();
   const users = localUsers();
-  if (!users[key] || users[key].password !== password)
+  const user = users[key];
+  if (!user) throw new Error("账号或密码不正确。");
+  if (user.passwordHash && user.passwordSalt) {
+    if (
+      (await localPasswordHash(password, user.passwordSalt)) !==
+      user.passwordHash
+    )
+      throw new Error("账号或密码不正确。");
+  } else if (user.password === password) {
+    const salt = Array.from(
+      crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const hash = await localPasswordHash(password, salt);
+    const current = localUsers();
+    current[key] = {
+      passwordHash: hash,
+      passwordSalt: salt,
+      settings: user.settings || {},
+    };
+    saveLocalUsers(current);
+  } else {
     throw new Error("账号或密码不正确。");
+  }
   return {
     username,
     token: `local-${key}`,
-    settings: users[key].settings || {},
+    settings: user.settings || {},
   };
 }
 
@@ -180,7 +243,7 @@ export async function registerWebAccount(username: string, password: string) {
     applyAuthResult(result, false);
     return result;
   } catch (error) {
-    if ((error as Error & { status?: number }).status) throw error;
+    if (!allowLocalAccountFallback(error)) throw error;
     const result = await localRegister(username, password);
     applyAuthResult(result, true);
     return result;
@@ -196,7 +259,7 @@ export async function loginWebAccount(username: string, password: string) {
     applyAuthResult(result, false);
     return result;
   } catch (error) {
-    if ((error as Error & { status?: number }).status) throw error;
+    if (!allowLocalAccountFallback(error)) throw error;
     const result = await localLogin(username, password);
     applyAuthResult(result, true);
     return result;

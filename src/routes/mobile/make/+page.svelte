@@ -3594,7 +3594,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     .web-style-panel,
     .bottom-actions {
         margin-top: 10px;
-        border: 1px solid rgba(23, 27, 36, 0.08);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
         padding: 12px;
@@ -3609,7 +3609,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         display: grid;
         gap: 12px;
         margin-top: 10px;
-        border: 1px solid rgba(23, 27, 36, 0.08);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
         padding: 10px 12px;
@@ -3693,7 +3693,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         display: grid;
         place-items: center;
         overflow: hidden;
-        border: 1px solid rgba(23, 27, 36, 0.1);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-accent-quiet);
         color: var(--color-muted);
@@ -3760,7 +3760,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         max-height: 100%;
         aspect-ratio: 360 / 700;
         overflow: hidden;
-        border: 1px solid rgba(23, 27, 36, 0.14);
+        border: 1px solid var(--color-border-strong);
         border-radius: var(--radius-xs);
         background: var(--color-surface);
         box-shadow: var(--shadow-md);
@@ -3828,9 +3828,9 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         display: grid;
         place-items: center;
         overflow: hidden;
-        border: 1px solid rgba(23, 27, 36, 0.12);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: #f1f5f8;
+        background: var(--color-surface-soft);
         color: var(--color-muted);
         padding: 0;
         font-size: 11px;
@@ -3866,7 +3866,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     input {
         width: 100%;
         box-sizing: border-box;
-        border: 1px solid rgba(23, 27, 36, 0.12);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         padding: 8px 9px;
         background: var(--color-surface);
@@ -3880,7 +3880,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
 
     :global(.make-select .custom-select-trigger) {
         min-height: 36px;
-        border-color: rgba(23, 27, 36, 0.12);
+        border-color: var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
         color: var(--color-text);
@@ -3893,7 +3893,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         max-height: min(360px, calc(100vh - 220px));
         overflow-y: auto;
         overscroll-behavior: contain;
-        border-color: rgba(23, 27, 36, 0.14);
+        border-color: var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
         box-shadow: var(--shadow-pop);
@@ -4014,7 +4014,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
 
     .rule-row button {
         min-height: var(--control-height);
-        background: #f2e7e7;
+        background: var(--color-danger-soft);
         color: var(--color-danger);
         font-size: 18px;
     }
@@ -4113,7 +4113,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     }
 
     .toc-row.sequence-error strong {
-        color: #b33636;
+        color: var(--color-danger);
     }
 
     .toc-row.sequence-error {
@@ -4154,8 +4154,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         position: fixed;
         inset: 0;
         z-index: 30;
-        background: rgba(20, 25, 35, 0.34);
-        backdrop-filter: blur(10px);
+        background: var(--color-overlay);
     }
 
     .action-sheet,
@@ -4214,7 +4213,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
         overscroll-behavior: contain;
         resize: none;
         box-sizing: border-box;
-        border: 1px solid rgba(23, 27, 36, 0.12);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
         background: var(--color-surface-soft);
         color: inherit;
@@ -4246,7 +4245,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     }
 
     .action-sheet-actions .sheet-danger {
-        background: #f4ecee;
+        background: var(--color-danger-soft);
         color: var(--color-danger);
     }
 
@@ -4288,7 +4287,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     }
 
     .check-toggle span {
-        color: #525a68;
+        color: var(--color-text-soft);
         font-size: 12px;
         line-height: 1.3;
     }
@@ -4299,14 +4298,14 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     }
 
     .check-actions button.secondary {
-        background: var(--color-success-soft, var(--color-accent-quiet));
-        color: var(--color-success);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     .reorder-preview {
         display: grid;
         overflow: hidden;
-        border: 1px solid #e6e8ee;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
     }
 
@@ -4321,7 +4320,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     }
 
     .reorder-head {
-        background: #f5f6f9;
+        background: var(--color-surface-soft);
         color: var(--color-muted);
         font-size: 11px;
         font-weight: 900;
@@ -4329,7 +4328,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
 
     .reorder-row {
         border-radius: 0;
-        border-top: 1px solid #edf0f4;
+        border-top: 1px solid var(--color-border);
         background: var(--color-surface);
         color: inherit;
         text-align: left;
@@ -4337,16 +4336,16 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     }
 
     .reorder-row.volume {
-        background: #fbfcff;
+        background: var(--color-surface-soft);
         font-weight: 900;
     }
 
     .reorder-row.meta {
-        color: #7d8490;
+        color: var(--color-muted);
     }
 
     .reorder-row.sequence-broken span:first-child {
-        color: #b33636;
+        color: var(--color-danger);
         font-weight: 900;
     }
 
@@ -4388,7 +4387,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
             "type title";
         gap: 2px 8px;
         padding: 7px 9px;
-        border: 1px solid #ece1d6;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-warning-soft);
         color: inherit;
@@ -4398,7 +4397,7 @@ ${headerFigure}${heading}${buildTextBody(section.lines)}</body>
     .check-row strong {
         grid-area: type;
         align-self: center;
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
         font-size: 12px;
     }
 

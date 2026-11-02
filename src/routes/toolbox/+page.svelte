@@ -1867,8 +1867,8 @@
 
     .toolbox-settings-btn.active {
         border-color: var(--color-accent);
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     .toolbox-status-announcer {
@@ -1886,13 +1886,13 @@
     .toolbox-settings-overlay {
         position: fixed;
         inset: 0;
-        z-index: 30;
+        z-index: 1000;
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 24px;
         box-sizing: border-box;
-        background: rgba(15, 23, 42, 0.28);
+        background: var(--color-overlay);
     }
 
     :global(.settings-shell.toolbox-settings-panel) {
@@ -2019,7 +2019,7 @@
 
     .api-item-title span.api-kind-image {
         background: var(--color-warning-soft);
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
     }
 
     .api-item-meta {
@@ -2075,8 +2075,8 @@
     }
 
     .api-kind-switch button.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     .toolbox-content {
@@ -2102,8 +2102,8 @@
         min-width: 0;
         padding: 8px 0 10px;
         margin-bottom: 6px;
-        background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
-        backdrop-filter: blur(12px);
+        /* 吸顶条用不透明画布色：不做毛玻璃，半透明底会让滚动内容透上来 */
+        background: var(--color-canvas);
     }
 
     .toolbox-filter-tabs {
@@ -2142,11 +2142,8 @@
     }
 
     .toolbox-filter-tabs button.active {
-        background: var(--color-surface);
+        background: var(--color-accent-soft);
         color: var(--color-accent-deep);
-        box-shadow:
-            inset 0 0 0 1px var(--color-border),
-            var(--shadow-xs);
     }
 
     .toolbox-search input:focus,
@@ -2221,9 +2218,8 @@
     }
 
     .tool-card:hover:not(.tool-card-disabled) {
-        background: color-mix(in srgb, var(--color-surface) 78%, transparent);
-        box-shadow: inset 0 0 0 1px
-            color-mix(in srgb, var(--color-border) 72%, transparent);
+        background: var(--color-surface);
+        box-shadow: inset 0 0 0 1px var(--color-border);
     }
 
     .tool-card-disabled {
@@ -2265,46 +2261,13 @@
         align-items: center;
         justify-content: center;
         border-radius: var(--radius-sm);
-        background: var(--color-accent-quiet);
-        color: var(--color-accent-deep);
+        /* 图标块一律中性：不再按分类上绿/琥珀/紫色，分类靠上方页签区分 */
+        background: var(--color-surface-soft);
+        color: var(--color-text-soft);
         font-size: 10px;
         font-weight: 800;
         letter-spacing: 0;
-        box-shadow: inset 0 0 0 1px
-            color-mix(in srgb, var(--color-accent) 10%, transparent);
-    }
-
-    .tool-card-convert .tool-icon {
-        background: color-mix(
-            in srgb,
-            var(--color-success) 12%,
-            var(--color-surface)
-        );
-        color: var(--color-success);
-        box-shadow: inset 0 0 0 1px
-            color-mix(in srgb, var(--color-success) 18%, transparent);
-    }
-
-    .tool-card-security .tool-icon {
-        background: color-mix(
-            in srgb,
-            var(--color-warning) 13%,
-            var(--color-surface)
-        );
-        color: var(--color-warning-deep);
-        box-shadow: inset 0 0 0 1px
-            color-mix(in srgb, var(--color-warning) 20%, transparent);
-    }
-
-    .tool-card-optimize .tool-icon {
-        background: color-mix(
-            in srgb,
-            var(--color-violet) 12%,
-            var(--color-surface)
-        );
-        color: var(--color-violet-deep);
-        box-shadow: inset 0 0 0 1px
-            color-mix(in srgb, var(--color-violet) 18%, transparent);
+        box-shadow: inset 0 0 0 1px var(--color-border);
     }
 
     .tool-copy {
@@ -2351,7 +2314,7 @@
         border-radius: 999px;
         background: transparent;
         box-shadow: none;
-        color: color-mix(in srgb, var(--color-text) 78%, #526581);
+        color: var(--color-text-soft);
         text-align: center;
     }
 
@@ -2614,21 +2577,6 @@
            .app-frame-body 的顶边就是视口顶边，滚起来以后 top:0 会贴在
            Android 状态栏 / iPhone 刘海底下（content 的 padding 已经滚走了）。 */
         top: var(--safe-top);
-        /* 低端安卓 WebView 不支持 backdrop-filter，92% 半透明底会让滚动内容
-           透上来糊成一片，所以先给不透明底，支持模糊时才换回半透明。 */
-        background: var(--color-canvas);
-        backdrop-filter: none;
-    }
-
-    @supports (backdrop-filter: blur(1px)) {
-        :global(:root[data-tepub-layout="phone"]) .toolbox-commandbar {
-            background: color-mix(
-                in srgb,
-                var(--color-canvas) 92%,
-                transparent
-            );
-            backdrop-filter: blur(12px);
-        }
     }
 
     :global(:root[data-tepub-layout="phone"]) .toolbox-filter-tabs {

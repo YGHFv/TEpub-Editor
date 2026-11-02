@@ -12,7 +12,7 @@ use crate::epub::{
     try_prepare_epub_for_ingest, write_opf_metadata, EpubParsedMeta, EpubRewrite, IngestTempFile,
 };
 use crate::fs_utils::{
-    app_data_root, detect_image_ext, ensure_dir, is_portable, portable_data_root,
+    app_data_root, atomic_write, detect_image_ext, ensure_dir, is_portable, portable_data_root,
     sanitize_filename_part,
 };
 
@@ -1176,26 +1176,15 @@ fn write_library_data_atomic(app: &tauri::AppHandle, data: &LibraryData) -> Resu
     ensure_dir(&target_data_dir)?;
 
     let target = target_data_dir.join("library.json");
-    let tmp = target.with_extension("json.tmp");
     let json =
         serde_json::to_vec_pretty(data).map_err(|e| format!("序列化 library.json 失败: {}", e))?;
-    {
-        let mut f = fs::File::create(&tmp).map_err(|e| format!("创建临时文件失败: {}", e))?;
-        f.write_all(&json)
-            .map_err(|e| format!("写入临时文件失败: {}", e))?;
-        f.sync_all().ok();
-    }
-    // Windows 下 rename 会原子替换已有文件
-    if target.exists() {
-        let _ = fs::remove_file(&target);
-    }
-    fs::rename(&tmp, &target).map_err(|e| format!("替换 library.json 失败: {}", e))?;
+    atomic_write(&target, &json)?;
 
     // 更新指针
     let app_root = library_app_data_root(app)?;
     ensure_dir(&app_root)?;
     let pointer = app_root.join("library.pointer");
-    let _ = fs::write(&pointer, target_root.to_string_lossy().as_bytes());
+    atomic_write(&pointer, target_root.to_string_lossy().as_bytes())?;
 
     Ok(())
 }

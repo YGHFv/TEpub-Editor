@@ -900,8 +900,8 @@
         min-width: 154px;
     }
     .log-button {
-        color: var(--color-warning);
-        border-color: color-mix(in srgb, var(--color-warning) 42%, white);
+        color: var(--color-warning-deep);
+        border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
         background: var(--color-warning-soft);
     }
     button {
@@ -925,7 +925,7 @@
         color: var(--color-accent-contrast);
     }
     .primary:hover:not(:disabled) {
-        background: var(--color-accent-deep);
+        background: var(--color-accent-hover);
     }
     .secondary {
         border: 1px solid var(--web-tool-border);
@@ -945,7 +945,7 @@
         padding: 13px 16px;
         border: 1px solid var(--web-tool-border);
         border-radius: var(--radius-sm);
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
     }
     .metrics span {
         color: var(--web-tool-muted);
@@ -1052,7 +1052,7 @@
         padding: 1px 5px;
         border-radius: var(--radius-xs);
         background: var(--color-warning-soft);
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
         font-weight: 700;
     }
     .style-panel {
@@ -1085,7 +1085,7 @@
         margin: 0 15px 14px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: var(--color-canvas-glow);
+        background: var(--color-canvas);
         overflow: hidden;
     }
     .retry-button {
@@ -1093,12 +1093,12 @@
         padding: 0 16px;
         border-radius: var(--radius-sm);
         background: var(--color-warning);
-        color: var(--color-surface);
+        color: var(--color-accent-contrast);
         font-size: 12px;
         font-weight: 800;
     }
     .retry-button:hover:not(:disabled) {
-        background: #8e550d;
+        background: var(--color-warning-deep);
     }
     .spinner {
         width: 15px;
@@ -1125,8 +1125,9 @@
         display: grid;
         place-items: center;
         border-radius: 50%;
-        background: var(--web-tool-accent-soft);
-        color: var(--web-tool-accent);
+        background: var(--color-surface-soft);
+        color: var(--color-text-soft);
+        box-shadow: inset 0 0 0 1px var(--color-border);
         font-size: 12px;
         font-weight: 900;
     }
@@ -1153,7 +1154,7 @@
         width: 100%;
         height: 100%;
         padding: 0;
-        background: rgba(15, 23, 42, 0.58);
+        background: var(--color-overlay);
     }
     .log-dialog {
         position: relative;
@@ -1184,7 +1185,7 @@
     }
     .log-dialog header p {
         margin-top: 5px;
-        color: #718096;
+        color: var(--color-muted);
         font-size: 11px;
     }
     .log-close {
@@ -1194,8 +1195,8 @@
         place-items: center;
         flex: 0 0 auto;
         border-radius: var(--radius-xs);
-        background: #f1f5f8;
-        color: #526477;
+        background: var(--color-surface-soft);
+        color: var(--color-text-soft);
         font-size: 20px;
         line-height: 1;
     }
@@ -1210,7 +1211,7 @@
         grid-template-columns: 30px minmax(0, 1fr);
         gap: 10px;
         padding: 12px 0;
-        border-bottom: 1px solid #e4eaf0;
+        border-bottom: 1px solid var(--color-border);
     }
     .log-entry:last-child {
         border-bottom: 0;
@@ -1228,7 +1229,7 @@
     }
     .log-entry p {
         margin-top: 6px;
-        color: #a13f45;
+        color: var(--color-danger);
         font-size: 11px;
         line-height: 1.55;
         overflow-wrap: anywhere;

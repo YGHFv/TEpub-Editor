@@ -171,7 +171,6 @@
 
     .icon-btn.dirty {
         color: var(--color-warning);
-        filter: drop-shadow(0 0 2px rgba(255, 152, 0, 0.5));
     }
 
     .tree-content {
@@ -185,14 +184,11 @@
         width: 260px;
         background: var(--color-surface-raised);
         border-right: 1px solid var(--color-border);
-        box-shadow: 10px 0 30px rgba(23, 36, 52, 0.05);
-        backdrop-filter: blur(16px);
     }
 
     .tree-header {
         background: var(--color-surface-raised);
         border-bottom: 1px solid var(--color-border);
-        backdrop-filter: blur(18px) saturate(1.12);
         height: 52px;
         padding: 0 14px;
         justify-content: space-between;
@@ -266,16 +262,12 @@
     .icon-btn.dirty {
         color: var(--color-warning);
         background: var(--color-warning-soft);
-        border-color: rgba(233, 155, 47, 0.38);
+        border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
         filter: none;
     }
 
     .tree-content {
         padding: 10px;
-        background: linear-gradient(
-            180deg,
-            var(--color-surface-soft),
-            rgba(246, 249, 252, 0.64)
-        );
+        background: var(--color-surface-soft);
     }
 </style>

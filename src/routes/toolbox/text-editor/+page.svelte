@@ -2717,7 +2717,7 @@
     }
 
     /* 目录栏右上角的图标按钮：与工具箱 / EPUB 编辑器的 icon-btn 同一套
-       尺寸与渐变（34px 方按钮 + 1px 边框 + surface→soft 渐变） */
+       尺寸（34px 方按钮 + 1px 边框 + surface 实色底） */
     .toc-icon-btn {
         width: 34px;
         min-width: 34px;
@@ -2728,11 +2728,7 @@
         justify-content: center;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;
@@ -2773,7 +2769,7 @@
         justify-content: center;
         padding: 20px;
         box-sizing: border-box;
-        background: rgba(15, 23, 42, 0.45);
+        background: var(--color-overlay);
     }
 
     .settings-inline-hint {
@@ -3088,14 +3084,9 @@
     }
 
     .toc-row.meta {
-        /* 深色下 warning-soft 是深琥珀底，写死 #6d5d00 会糊成一片看不清，
-           所以底色走 token、文字在两套主题下各自给对比度足够的颜色 */
-        color: #8a6b00;
+        /* warning-deep 在两套主题下各自对 warning-soft 底有足够对比度 */
+        color: var(--color-warning-deep);
         background: var(--color-warning-soft);
-    }
-
-    :global(:root[data-theme="dark"]) .toc-row.meta {
-        color: var(--color-warning);
     }
 
     .fold {
@@ -3181,7 +3172,8 @@
             "type title";
         gap: 2px 8px;
         padding: 7px 9px;
-        border: 1px solid #ece1d6;
+        border: 1px solid
+            color-mix(in srgb, var(--color-warning) 35%, transparent);
         border-radius: var(--radius-sm);
         background: var(--color-warning-soft);
         color: inherit;
@@ -3191,7 +3183,7 @@
     .toc-check-row strong {
         grid-area: type;
         align-self: center;
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
         font-size: 12px;
     }
 
@@ -3260,7 +3252,7 @@
         max-height: 280px;
         display: grid;
         overflow: auto;
-        border: 1px solid #e6e8ee;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
     }
 
@@ -3278,7 +3270,7 @@
         position: sticky;
         top: 0;
         z-index: 2;
-        background: #f5f6f9;
+        background: var(--color-surface-soft);
         color: var(--color-muted);
         font-size: 11px;
         font-weight: 900;
@@ -3286,7 +3278,7 @@
 
     .reorder-row {
         border: 0;
-        border-top: 1px solid #edf0f4;
+        border-top: 1px solid var(--color-border);
         border-radius: 0;
         background: var(--color-surface);
         color: inherit;
@@ -3295,16 +3287,16 @@
     }
 
     .reorder-row.volume {
-        background: #fbfcff;
+        background: var(--color-surface-soft);
         font-weight: 900;
     }
 
     .reorder-row.meta {
-        color: #7d8490;
+        color: var(--color-muted);
     }
 
     .reorder-row.sequence-broken span:first-child {
-        color: #b33636;
+        color: var(--color-danger);
         font-weight: 900;
     }
 
@@ -3372,7 +3364,7 @@
         gap: 7px;
         padding: 9px;
         overflow: auto;
-        border: 1px solid #dbe4ec;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface-soft);
     }
@@ -3408,10 +3400,10 @@
     }
 
     .ai-proof-row del {
-        color: #9b3d3d;
+        color: var(--color-danger);
     }
     .ai-proof-row ins {
-        color: #176b48;
+        color: var(--color-success);
         text-decoration: none;
     }
 
@@ -3476,11 +3468,11 @@
     }
 
     .preview-row em {
-        color: #991b1b;
+        color: var(--color-danger);
     }
 
     .preview-row i {
-        color: #166534;
+        color: var(--color-success);
     }
 
     @media (max-width: 1040px) {

@@ -1252,6 +1252,14 @@
         color: var(--color-accent-contrast, var(--color-surface));
     }
 
+    .primary-btn:disabled,
+    .start-btn:disabled {
+        border-color: var(--color-border);
+        background: var(--color-surface-soft);
+        color: var(--color-muted);
+        opacity: 1;
+    }
+
     .cancel-btn {
         border-color: color-mix(
             in srgb,
@@ -1277,7 +1285,7 @@
             var(--color-warning) 12%,
             var(--color-surface)
         );
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
     }
 
     .report-btn {
@@ -1286,10 +1294,12 @@
         color: var(--color-text);
     }
 
+    /* 与「选择目录」并列的次要入口：只保留一个强调色主按钮，
+       这里不再用近黑实底和它抢视线 */
     .strong-btn {
         border-color: var(--color-border-strong);
-        background: var(--color-text);
-        color: var(--color-surface);
+        background: var(--color-surface);
+        color: var(--color-text);
     }
 
     .ghost-btn {
@@ -1538,8 +1548,8 @@
     }
 
     .segmented button.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast, var(--color-surface));
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     .count-pill {
@@ -1717,7 +1727,7 @@
 
     .status-warning .queue-status {
         background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
     }
 
     .log-list {
@@ -1734,7 +1744,7 @@
     }
 
     .log-line.level-warning {
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
     }
 
     .log-line.level-error {

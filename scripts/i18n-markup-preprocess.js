@@ -188,8 +188,13 @@ export function i18nMarkupPreprocess() {
     name: "tepub-i18n-markup",
     /** @param {{ content: string; filename?: string }} input */
     markup(input) {
-      const { content, filename } = input;
+      const { filename } = input;
       if (!filename?.endsWith(".svelte")) return;
+      // svelte 的 parse() 不把开头的 UTF-8 BOM 算进节点偏移。不先去掉的话，下面按
+      // 偏移切片会整体错一位，生成 `<div class="loading"{t(...)}.</div>` 这种坏标签。
+      // dev server 不剥 BOM，页面直接 500；rollup 打包前会剥，所以只有开发时撞得上。
+      // 编译器本身也不保留 BOM，直接丢掉是安全的。
+      const content = input.content.replace(/^\uFEFF/, "");
 
       const ast = parse(content, { modern: true });
       /** @type {Edit[]} */

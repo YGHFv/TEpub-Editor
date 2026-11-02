@@ -25,6 +25,7 @@
         describePreviewClick,
         revealTextInPreview,
     } from "$lib/epubEditor/previewSync";
+    import { safeEpubDocument, bindEpubFootnotes } from "$lib/epubEditor/safeContent";
     import { measureEpubContentHeight } from "$lib/epubEditor/contentHeight";
     import { hasUnsavedEpubChanges } from "$lib/unsavedChanges";
     import {
@@ -476,6 +477,8 @@
                 observer.disconnect();
                 previewContentObserver?.disconnect();
                 previewContentObserver = null;
+                unbindPreviewFootnotes?.();
+                unbindPreviewFootnotes = null;
             },
         };
     }
@@ -498,7 +501,12 @@
             innerDoc.removeEventListener("click", handler, true);
     }
 
+    let unbindPreviewFootnotes: (() => void) | null = null;
+
     function handlePreviewFrameLoad() {
+        unbindPreviewFootnotes?.();
+        const doc = previewIframeEl?.contentDocument;
+        unbindPreviewFootnotes = doc ? bindEpubFootnotes(doc) : null;
         schedulePreviewMeasure();
         watchPreviewContent();
         bindPreviewClickHandler();
@@ -997,6 +1005,8 @@
 
     onDestroy(() => {
         unregisterKeepAliveGuard(ownTabId);
+        unbindPreviewFootnotes?.();
+        unbindPreviewClick?.();
         revokePreviewUrls();
         revokeImagePreviewUrl();
         revokeCoverPreviewUrl();
@@ -1821,7 +1831,7 @@
         htmlPath: string,
         urlByPath: Map<string, string>,
     ) {
-        const htmlDoc = new DOMParser().parseFromString(source, "text/html");
+        const htmlDoc = safeEpubDocument(source);
         const attrs = ["src", "href", "poster", "data"];
         for (const element of Array.from(htmlDoc.querySelectorAll("*"))) {
             for (const attr of attrs) {
@@ -1898,52 +1908,13 @@
       .tepub-footnote-dialog figure { margin: 0; }
     `;
         htmlDoc.head.prepend(style);
-        const script = htmlDoc.createElement("script");
-        script.textContent = `
-      document.addEventListener("click", function (event) {
-        var clicked = event.target;
-        var trigger = clicked && clicked.closest ? clicked.closest("a") : null;
-        if (!trigger) return;
-        if (trigger.classList.contains("duokan-footnote-back")) {
-          event.preventDefault();
-          event.stopPropagation();
-          var activeBackdrop = trigger.closest(".tepub-footnote-backdrop");
-          if (activeBackdrop) activeBackdrop.remove();
-          return;
-        }
-        var epubType = trigger.getAttribute("epub:type") || "";
-        var isNoteref = trigger.getAttribute("role") === "doc-noteref"
-          || trigger.classList.contains("duokan-footnote")
-          || epubType.split(/\\s+/).indexOf("noteref") !== -1;
-        if (!isNoteref) return;
-        var href = trigger.getAttribute("href") || "";
-        if (href.charAt(0) !== "#") return;
-        var note = document.getElementById(decodeURIComponent(href.slice(1)));
-        if (!note) return;
-        event.preventDefault();
-        event.stopPropagation();
-        var old = document.querySelector(".tepub-footnote-backdrop");
-        if (old) old.remove();
-        var backdrop = document.createElement("div");
-        backdrop.className = "tepub-footnote-backdrop";
-        var dialog = document.createElement("div");
-        dialog.className = "tepub-footnote-dialog";
-        dialog.innerHTML = note.innerHTML;
-        backdrop.appendChild(dialog);
-        backdrop.addEventListener("click", function (closeEvent) {
-          if (closeEvent.target === backdrop) backdrop.remove();
-        });
-        document.body.appendChild(backdrop);
-      }, true);
-    `;
-        htmlDoc.head.appendChild(script);
         return `<!doctype html>${htmlDoc.documentElement.outerHTML}`;
     }
 
     function collectHtmlPreviewRefs(source: string, htmlPath: string) {
         const assets = new Set<string>();
         const css = new Set<string>();
-        const htmlDoc = new DOMParser().parseFromString(source, "text/html");
+        const htmlDoc = safeEpubDocument(source);
         const addPath = (path: string) => {
             const file = fileByPath(path);
             if (!file || file.path === htmlPath) return;
@@ -3180,7 +3151,7 @@
                                             ? t("章节阅读预览")
                                             : t("章节预览")}
                                         srcdoc={previewHtml}
-                                        sandbox="allow-same-origin allow-scripts"
+                                        sandbox="allow-same-origin"
                                         style:height={previewFrameHeight
                                             ? `${previewFrameHeight}px`
                                             : null}
@@ -3446,6 +3417,13 @@
         background: var(--color-accent);
         color: var(--color-accent-contrast);
         font-weight: 800;
+    }
+
+    button.primary:disabled {
+        border-color: var(--color-border);
+        background: var(--color-surface-soft);
+        color: var(--color-muted);
+        opacity: 1;
     }
 
     button.danger {
@@ -3842,7 +3820,7 @@
     .fr-input:focus {
         outline: none;
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
+        box-shadow: var(--focus-ring);
     }
 
     .fr-input-wrapper .fr-input {
@@ -3870,11 +3848,7 @@
         justify-content: center;
         border: 1px solid var(--color-border-strong);
         border-radius: var(--radius-xs);
-        background: linear-gradient(
-            to bottom,
-            var(--color-surface),
-            var(--color-border)
-        );
+        background: var(--color-surface);
         color: var(--color-text);
         cursor: pointer;
         font-size: 12px;
@@ -3895,23 +3869,26 @@
 
     .fr-btn:hover,
     .fr-dropdown-btn:hover {
-        background: linear-gradient(
-            to bottom,
-            var(--color-surface-soft),
-            var(--color-border)
-        );
+        /* 查找面板底色就是 --color-hover，这里再用它按钮会融进面板 */
+        background: var(--color-surface-soft);
         border-color: var(--color-muted);
     }
 
     .fr-danger {
-        border-color: #d99;
-        background: linear-gradient(to bottom, var(--color-danger-soft), #fcc);
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+        background: var(--color-danger-soft);
         color: var(--color-danger);
     }
 
-    .fr-danger:hover {
-        border-color: #c66;
-        background: linear-gradient(to bottom, #fdd, #faa);
+    /* :not(:disabled) 用来压过页面级 button:hover:not(:disabled)，
+       否则悬停边框会变成墨蓝；取值与 app.css 的 .btn.danger:hover 一致 */
+    .fr-danger:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--color-danger) 36%, transparent);
+        background: color-mix(
+            in srgb,
+            var(--color-danger-soft) 88%,
+            var(--color-danger) 12%
+        );
     }
 
     .fr-dropdown-btn {
@@ -3959,7 +3936,7 @@
     .fr-options
         :global(.fr-custom-select .custom-select-trigger:focus-visible) {
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
+        box-shadow: var(--focus-ring);
     }
 
     .fr-options :global(.fr-custom-select .custom-select-menu) {
@@ -4015,14 +3992,14 @@
         border: 1px solid var(--color-border);
         border-radius: var(--radius-xs);
         background: var(--color-surface);
-        box-shadow: 0 4px 8px rgba(15, 23, 42, 0.15);
+        box-shadow: var(--shadow-md);
     }
 
     .fr-history-item {
         display: flex;
         align-items: center;
         padding: 6px 10px;
-        border-bottom: 1px solid #edf1f6;
+        border-bottom: 1px solid var(--color-border);
     }
 
     .fr-history-item:last-child {
@@ -4056,7 +4033,7 @@
     }
 
     .fr-history-del:hover {
-        background: #fdd;
+        background: var(--color-danger-soft);
         color: var(--color-danger);
     }
 
@@ -4168,9 +4145,9 @@
     }
 
     .reader-preview-actions .reader-toc-toggle.active {
-        border-color: var(--color-text-soft);
-        background: var(--color-text);
-        color: var(--color-surface);
+        border-color: var(--color-accent);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     /* 预览与目录常驻挂载、只切换显隐：
@@ -4303,7 +4280,7 @@
         max-height: none;
         overflow: visible;
         border-color: var(--color-border);
-        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+        box-shadow: var(--shadow-md);
     }
 
     /* 书页外框跟着纸色走：iframe 底色已经是深色了，
@@ -4311,7 +4288,7 @@
     .preview-body.dark-paper .mobile-frame,
     .preview-body.dark-paper .preview-empty,
     .preview-body.dark-paper .chapter-preview {
-        background: var(--color-canvas, #191e26);
+        background: var(--color-canvas) !important;
     }
 
     .chapter-preview {
@@ -4770,8 +4747,8 @@
         flex: 0 0 auto;
         padding: 5px 12px;
         font-size: 11px;
-        color: var(--color-warning, #a06412);
-        background: color-mix(in srgb, var(--color-warning, #a06412) 12%, transparent);
+        color: var(--color-warning-deep);
+        background: var(--color-warning-soft);
         border-bottom: 1px solid var(--color-border);
     }
 

@@ -89,11 +89,7 @@
         min-width: 38px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;

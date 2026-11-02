@@ -219,7 +219,7 @@
         outline: none;
         border-color: var(--color-accent, var(--color-accent));
         box-shadow:
-            var(--focus-ring, 0 0 0 2px rgba(22, 119, 184, 0.18)),
+            var(--focus-ring),
             var(--shadow-xs, none);
     }
 
@@ -251,7 +251,7 @@
         background-clip: padding-box;
         border-radius: var(--radius-sm, 6px);
         background: var(--color-surface, var(--color-surface));
-        box-shadow: var(--shadow-pop, 0 8px 24px rgba(15, 23, 42, 0.16));
+        box-shadow: var(--shadow-pop);
     }
 
     .custom-select-menu button {

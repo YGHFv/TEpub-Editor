@@ -11,7 +11,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <!-- 浏览器/WebView 的界面条跟着主题走（web 端顶栏、移动端状态栏） -->
-    <meta name="theme-color" content="#eef4f8" />
+    <meta name="theme-color" content="#f4f2ef" />
     <script>
       (function () {
         try {
@@ -121,12 +121,12 @@
           if (themeMeta) {
             themeMeta.setAttribute(
               "content",
-              effectiveTheme === "dark" ? "#191e26" : "#eef4f8",
+              effectiveTheme === "dark" ? "#1b1a18" : "#f4f2ef",
             );
           }
           if (effectiveTheme === "dark") {
             // 内联背景色兜住样式表到达前的那一帧，颜色同 --color-canvas
-            document.documentElement.style.background = "#191e26";
+            document.documentElement.style.background = "#1b1a18";
           }
           // ---- 手机 / 桌面形态，必须在本帧就落到 <html> 上，
           // 否则手机用户会先看到一帧桌面布局再跳成手机布局。
@@ -223,15 +223,13 @@
     <title>TEpub-Editor</title>
     <style>
       :root {
-        background: #eef4f8;
+        background: #f4f2ef;
       }
 
       /* 深色兜底：脚本已置 data-theme="dark" 时首帧就是深色底，
-         不用等 app.css 加载完。
-         只设 background-color：app.css 里深色还有一层很淡的渐变，
-         用 background 简写会把那层渐变一并盖掉 */
+         不用等 app.css 加载完。颜色同 app.css 深色的 --color-canvas。 */
       :root[data-theme="dark"] {
-        background-color: #191e26;
+        background-color: #1b1a18;
         color-scheme: dark;
       }
 
@@ -239,13 +237,13 @@
       body {
         margin: 0;
         min-height: 100%;
-        background: #eef4f8;
+        background: #f4f2ef;
       }
 
       /* body 在 html 里，:root[data-theme] 不能直接选到它，
          要单独写一条，否则深色下首帧仍是 body 的浅色底 */
       :root[data-theme="dark"] body {
-        background: #191e26;
+        background: #1b1a18;
       }
     </style>
     %sveltekit.head%

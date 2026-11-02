@@ -59,6 +59,145 @@ pub(crate) fn read_epub_bytes(source: &Path) -> Result<Vec<u8>, String> {
     fs::read(source).map_err(|e| format!("读取 EPUB 失败: {}", e))
 }
 
+pub(crate) fn confined_relative_path(value: &str) -> Result<PathBuf, String> {
+    let value = value.replace('\\', "/");
+    if value.is_empty() || value.starts_with('/') || value.contains(':') || value.contains('\0') {
+        return Err("文件路径必须是目录内的相对路径".to_string());
+    }
+    let mut parts = Vec::new();
+    for part in value.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.pop().is_none() {
+                    return Err("文件路径不能越过允许的目录".to_string());
+                }
+            }
+            part => {
+                if part.ends_with('.') || part.ends_with(' ') {
+                    return Err("文件路径包含不安全的名称".to_string());
+                }
+                let stem = part.split('.').next().unwrap_or("").to_ascii_uppercase();
+                if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&stem.as_str())
+                    || (stem.len() == 4
+                        && (stem.starts_with("COM") || stem.starts_with("LPT"))
+                        && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+                {
+                    return Err("文件路径包含系统保留名称".to_string());
+                }
+                parts.push(part);
+            }
+        }
+    }
+    if parts.is_empty() {
+        return Err("文件路径不能指向目录根".to_string());
+    }
+    Ok(parts.iter().collect())
+}
+
+/// Reject links at every existing component, including parents of newly created files.
+pub(crate) fn confined_path(root: &Path, value: &str) -> Result<PathBuf, String> {
+    let relative = confined_relative_path(value)?;
+    let root = root
+        .canonicalize()
+        .map_err(|e| format!("读取允许目录失败: {}", e))?;
+    let mut target = root.clone();
+    for part in relative.components() {
+        target.push(part);
+        match fs::symlink_metadata(&target) {
+            Ok(metadata) => {
+                if metadata.file_type().is_symlink() {
+                    return Err("文件路径不能经过符号链接".to_string());
+                }
+                let actual = target
+                    .canonicalize()
+                    .map_err(|e| format!("检查文件路径失败: {}", e))?;
+                if !actual.starts_with(&root) {
+                    return Err("文件路径超出允许的目录".to_string());
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("检查文件路径失败: {}", error)),
+        }
+    }
+    Ok(target)
+}
+
+/// A unique same-directory temporary file replaces the old file without a delete gap.
+pub(crate) fn atomic_write(path: &Path, content: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or("文件路径缺少父目录")?;
+    let mut temp =
+        tempfile::NamedTempFile::new_in(parent).map_err(|e| format!("创建临时文件失败: {}", e))?;
+    temp.write_all(content)
+        .map_err(|e| format!("写入临时文件失败: {}", e))?;
+    temp.as_file()
+        .sync_all()
+        .map_err(|e| format!("同步临时文件失败: {}", e))?;
+    temp.persist(path)
+        .map_err(|e| format!("原子替换文件失败: {}", e))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod file_safety_tests {
+    use super::*;
+
+    #[test]
+    fn paths_allow_normal_nested_names_but_reject_escape_and_windows_aliases() {
+        let root = tempfile::tempdir().unwrap();
+        for value in [
+            "OEBPS/Text/chapter.xhtml",
+            "OEBPS/Text/../Styles/book.css",
+            "字体/正文.ttf",
+        ] {
+            assert!(confined_path(root.path(), value)
+                .unwrap()
+                .starts_with(root.path().canonicalize().unwrap()));
+        }
+        for value in [
+            "",
+            ".",
+            "..",
+            "../outside",
+            "OEBPS/../../outside",
+            "/outside",
+            "C:\\outside",
+            "\\\\server\\share",
+            "chapter:stream",
+            "NUL.txt",
+            "COM1",
+            "file.",
+            "file ",
+        ] {
+            assert!(
+                confined_path(root.path(), value).is_err(),
+                "accepted {value}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlink_targets_and_parents_are_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
+        assert!(confined_path(root.path(), "link/created.txt").is_err());
+    }
+
+    #[test]
+    fn atomic_replacement_preserves_previous_file_on_failure() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("index.json");
+        atomic_write(&path, b"first").unwrap();
+        atomic_write(&path, b"second").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert!(atomic_write(&root.path().join("missing/index.json"), b"bad").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    }
+}
+
 pub(crate) fn hidden_process_command(program: &str) -> process::Command {
     #[cfg(windows)]
     {
@@ -416,7 +555,10 @@ pub(crate) fn collect_opf_id_hints(bytes: &[u8]) -> HashMap<String, String> {
     let mut opf_paths: Vec<String> = Vec::new();
     for i in 0..archive.len() {
         if let Ok(file) = archive.by_index(i) {
-            let name = file.name().replace('\\', "/");
+            let Ok(name) = file.name() else {
+                continue;
+            };
+            let name = name.replace('\\', "/");
             if name.to_ascii_lowercase().ends_with(".opf") {
                 opf_paths.push(name);
             }
@@ -734,7 +876,7 @@ where
         let file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        let old_name = file.name().replace('\\', "/");
+        let old_name = file.name().map_err(|e| e.to_string())?.replace('\\', "/");
         let mut sanitized = sanitize_zip_entry_name(&old_name);
         let old_invalid = has_windows_invalid_component(&old_name);
         let old_obfuscated = looks_obfuscated_basename(&old_name);
@@ -807,7 +949,7 @@ where
         let mut file = archive2
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        let old_name = file.name().replace('\\', "/");
+        let old_name = file.name().map_err(|e| e.to_string())?.replace('\\', "/");
         let new_name = path_map
             .get(&old_name)
             .cloned()

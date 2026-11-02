@@ -393,10 +393,11 @@ export function usesMultiWindow() {
   return loadAppSettings().secondaryWindows === true;
 }
 
-/** 各实际主题下的窗口/画布底色，供 <meta theme-color> 与原生标题栏同步使用 */
+/** 各实际主题下的窗口/画布底色，供 <meta theme-color> 与原生标题栏同步使用。
+ *  必须与 app.css 的 --color-canvas、app.html 首帧底色、安卓 splash_background 一致 */
 export const THEME_CANVAS_COLORS: Record<EffectiveTheme, string> = {
-  light: "#eef4f8",
-  dark: "#191e26",
+  light: "#f4f2ef",
+  dark: "#1b1a18",
 };
 
 const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";

@@ -525,7 +525,7 @@
 
     /* Modern UI overrides */
     :global(body) {
-        background: var(--gradient-app);
+        background: var(--color-canvas);
         color: var(--color-text);
         font-family: var(--font-ui);
     }
@@ -533,7 +533,7 @@
     .search-window {
         padding: 14px;
         gap: 14px;
-        /* 让 body 的渐变底透上来；写死浅色 rgba 会在深色下糊成一块发白的板 */
+        /* 让 body 的画布底透上来；写死浅色 rgba 会在深色下糊成一块发白的板 */
         background: transparent;
         /* 窗口被拖到很矮时整块面板可以滚，别把按钮裁掉 */
         overflow: auto;
@@ -545,7 +545,6 @@
         border: 1px solid var(--color-border);
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-sm);
-        backdrop-filter: blur(16px);
     }
 
     .left-panel {
@@ -619,7 +618,7 @@
     .mode-group {
         border-color: var(--color-border);
         border-radius: var(--radius-md);
-        background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+        background: var(--color-surface);
     }
 
     .mode-group legend {
@@ -631,11 +630,7 @@
         min-height: var(--control-height);
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         font-weight: 700;
@@ -661,7 +656,7 @@
 
     button:disabled {
         color: var(--color-muted);
-        background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+        background: var(--color-surface);
         border-color: var(--color-border);
         box-shadow: none;
         opacity: 0.62;

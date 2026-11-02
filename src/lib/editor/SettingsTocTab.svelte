@@ -204,7 +204,7 @@
     >
     <button
         class="grid-btn"
-        style="padding: 4px 10px; font-size: 13px; color: #0066b8; border-color: #0066b8;"
+        style="padding: 4px 10px; font-size: 13px; color: var(--color-accent-deep); border-color: var(--color-accent);"
         onclick={onAddRule}>＋ {t("新增正则")}</button
     >
 </div>
@@ -340,11 +340,7 @@
         min-width: 38px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;
@@ -412,7 +408,7 @@
 
     .rule-btn:hover {
         background: var(--color-danger-soft);
-        border-color: rgba(215, 68, 82, 0.3);
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
         color: var(--color-danger);
     }
 

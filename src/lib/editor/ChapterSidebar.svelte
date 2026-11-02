@@ -245,8 +245,8 @@
         background: var(--color-surface);
     }
     .mini-btn.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     /* Modern UI overrides */
@@ -255,11 +255,7 @@
         min-width: 38px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;
@@ -291,18 +287,12 @@
 
     .sidebar {
         width: 292px;
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
         border-right: 1px solid var(--color-border);
-        box-shadow: 10px 0 30px rgba(23, 36, 52, 0.05);
-        backdrop-filter: blur(16px);
     }
 
     .sidebar-header-fixed {
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            rgba(246, 249, 252, 0.92)
-        );
+        background: var(--color-surface);
         border-bottom: 1px solid var(--color-border);
     }
 
@@ -334,18 +324,14 @@
     }
 
     .mini-btn.active {
-        background: var(--gradient-accent);
-        border-color: transparent;
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        border-color: var(--color-accent);
+        color: var(--color-accent-deep);
     }
 
     .toc-list {
         padding: 8px;
-        background: linear-gradient(
-            180deg,
-            var(--color-surface-soft),
-            rgba(246, 249, 252, 0.64)
-        );
+        background: var(--color-surface-soft);
     }
 
     .toc-item {
@@ -375,7 +361,8 @@
         background: var(--color-accent-soft);
         color: var(--color-accent-deep);
         border-left-color: var(--color-accent);
-        box-shadow: inset 0 0 0 1px rgba(22, 119, 184, 0.12);
+        box-shadow: inset 0 0 0 1px
+            color-mix(in srgb, var(--color-accent) 12%, transparent);
         font-weight: 700;
     }
 
@@ -383,7 +370,6 @@
         background: var(--color-surface-raised);
         color: var(--color-text);
         box-shadow: var(--shadow-sm);
-        backdrop-filter: blur(14px);
     }
 
     .toc-count,
@@ -414,7 +400,7 @@
     }
 
     .vol-title:hover {
-        background: rgba(246, 249, 252, 0.98);
+        background: var(--color-hover);
     }
 
     .vol-title.active {

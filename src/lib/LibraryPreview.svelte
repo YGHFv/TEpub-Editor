@@ -278,7 +278,7 @@
     }
 
     .preview-btn.primary {
-        background: var(--gradient-accent);
+        background: var(--color-accent);
         color: var(--color-accent-contrast);
         border: none;
     }

@@ -1624,6 +1624,8 @@
                     {:else}
                         <div
                             class="header-work-preview header-preview"
+                            role="img"
+                            aria-label="头图裁剪预览"
                             on:pointerdown={onHeaderPointerDown}
                             on:pointermove={onHeaderPointerMove}
                             on:pointerup={onHeaderPointerEnd}
@@ -2315,18 +2317,14 @@
     }
 
     .preview-toggle button.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     .preview-toggle button:disabled {
         cursor: not-allowed;
         color: color-mix(in srgb, var(--color-muted) 55%, transparent);
-        background: color-mix(
-            in srgb,
-            var(--color-surface-muted) 65%,
-            transparent
-        );
+        background: var(--color-surface-soft);
     }
 
     .workspace {
@@ -2463,7 +2461,7 @@
         display: grid;
         gap: 4px;
         justify-items: center;
-        background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+        background: var(--color-surface);
         box-shadow: var(--shadow-sm);
     }
 
@@ -2732,29 +2730,42 @@
         padding: 7px 12px;
     }
 
-    .segmented button.active,
+    .segmented button.active {
+        border-color: var(--color-accent);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
+    }
+
     .primary {
-        border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+        border-color: var(--color-accent);
         background: var(--color-accent);
         color: var(--color-accent-contrast);
     }
 
     .segmented button.active:hover:not(:disabled),
-    .preview-toggle button.active:hover:not(:disabled),
+    .preview-toggle button.active:hover:not(:disabled) {
+        border-color: var(--color-accent);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
+    }
+
     .primary:hover:not(:disabled) {
-        border-color: color-mix(
-            in srgb,
-            var(--color-accent-deep) 48%,
-            transparent
-        );
-        background: var(--color-accent-deep);
+        border-color: var(--color-accent-hover);
+        background: var(--color-accent-hover);
         color: var(--color-accent-contrast);
+    }
+
+    .primary:disabled {
+        border-color: var(--color-border);
+        background: var(--color-surface-soft);
+        color: var(--color-muted);
+        opacity: 1;
     }
 
     .danger-ghost {
         color: var(--color-danger);
         background: var(--color-danger-soft);
-        border-color: color-mix(in srgb, var(--color-danger) 24%, transparent);
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
     }
 
     .mode-section {
@@ -2798,8 +2809,14 @@
 
     .danger-ghost:hover:not(:disabled) {
         color: var(--color-danger);
-        background: color-mix(in srgb, var(--color-danger-soft) 72%, white);
-        border-color: color-mix(in srgb, var(--color-danger) 36%, transparent);
+        /* 原来混 white：深色主题下会变成一块亮粉。改为往 soft 底里再压一点 danger，
+           两套主题都只是比常态深/亮一档 */
+        background: color-mix(
+            in srgb,
+            var(--color-danger) 10%,
+            var(--color-danger-soft)
+        );
+        border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
     }
 
     .form-grid {
@@ -2857,11 +2874,7 @@
         padding: 7px 12px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: color-mix(
-            in srgb,
-            var(--color-surface) 94%,
-            var(--color-accent-quiet)
-        );
+        background: var(--color-surface);
         color: var(--color-text);
         box-shadow: var(--shadow-xs);
         text-align: left;
@@ -2932,8 +2945,8 @@
     }
 
     .custom-select-menu button.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast, var(--color-surface));
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
     }
 
     input[type="range"] {

@@ -44,7 +44,7 @@
             title: "制作 EPUB",
             kicker: "TXT / HTML / MD",
             description: "选择文本后进入目录预览、正则调整和制作流程。",
-            accent: "#1677b8",
+            accent: "var(--color-accent)",
             icon: "make",
             accept: ".txt,.md,.html,.htm,.xhtml",
             route: "/mobile/make",
@@ -54,7 +54,7 @@
             title: "解密 EPUB",
             kicker: "伪加密 / 路径修复",
             description: "选择 EPUB 后清理异常结构，再导出干净副本。",
-            accent: "#bd7b1f",
+            accent: "var(--color-accent)",
             icon: "decrypt",
             accept: ".epub",
             route: "/mobile/decrypt",
@@ -64,7 +64,7 @@
             title: "编辑 EPUB",
             kicker: "元数据 / 文件结构",
             description: "先编辑书名、封面等元数据，再进入内部文件结构。",
-            accent: "#1f8a68",
+            accent: "var(--color-accent)",
             icon: "edit",
             accept: ".epub",
             route: "/mobile/metadata",
@@ -412,82 +412,13 @@
         --text: var(--color-text);
         --muted: var(--color-muted);
         --card: var(--color-surface-raised);
-        --line: var(--color-surface-raised);
+        --line: var(--color-border);
         position: relative;
         overflow-x: hidden;
         min-height: 100vh;
         box-sizing: border-box;
         color: var(--text);
         background: var(--color-canvas);
-    }
-
-    .mobile-shell.about-mode {
-        background:
-            radial-gradient(
-                circle at 52% 20%,
-                var(--color-surface-raised),
-                transparent 30%
-            ),
-            linear-gradient(155deg, #f4ecff 0%, #fdf3f6 45%, #edf5ff 100%);
-    }
-
-    .mobile-shell.about-mode::before,
-    .mobile-shell.about-mode::after {
-        content: "";
-        position: fixed;
-        inset: auto;
-        z-index: 0;
-        width: 82vw;
-        height: 82vw;
-        border-radius: 999px;
-        pointer-events: none;
-        filter: blur(34px);
-        opacity: 0.72;
-        transform: translateZ(0);
-        animation: halo-drift 11s ease-in-out infinite alternate;
-    }
-
-    .mobile-shell.about-mode::before {
-        top: 8vh;
-        left: -26vw;
-        background:
-            radial-gradient(
-                circle at 44% 46%,
-                rgba(255, 198, 219, 0.92),
-                transparent 58%
-            ),
-            radial-gradient(
-                circle at 72% 42%,
-                rgba(157, 201, 255, 0.72),
-                transparent 54%
-            );
-    }
-
-    .mobile-shell.about-mode::after {
-        right: -24vw;
-        bottom: 10vh;
-        background:
-            radial-gradient(
-                circle at 44% 46%,
-                rgba(236, 223, 255, 0.92),
-                transparent 56%
-            ),
-            radial-gradient(
-                circle at 22% 74%,
-                rgba(255, 222, 176, 0.72),
-                transparent 50%
-            );
-        animation-delay: -4s;
-    }
-
-    @keyframes halo-drift {
-        from {
-            transform: translate3d(-4%, -3%, 0) scale(0.92) rotate(0deg);
-        }
-
-        to {
-            transform: translate3d(7%, 5%, 0) scale(1.08) rotate(16deg);
-        }
     }
 
     .screen {
@@ -552,8 +483,7 @@
         background: var(--card);
         color: inherit;
         text-align: left;
-        box-shadow: var(--shadow-md);
-        backdrop-filter: blur(22px);
+        box-shadow: var(--shadow-xs);
     }
 
     .entry-card:disabled {
@@ -568,12 +498,9 @@
         place-items: center;
         align-self: center;
         border-radius: var(--radius-lg);
-        color: var(--color-surface);
-        background: linear-gradient(
-            145deg,
-            var(--accent),
-            color-mix(in srgb, var(--accent) 68%, var(--color-surface))
-        );
+        box-shadow: inset 0 0 0 1px var(--color-border);
+        color: var(--color-text-soft);
+        background: var(--color-surface-soft);
     }
 
     .entry-icon svg,
@@ -613,8 +540,7 @@
         border: 1px solid var(--line);
         background: var(--card);
         color: inherit;
-        box-shadow: var(--shadow-md);
-        backdrop-filter: blur(22px);
+        box-shadow: var(--shadow-xs);
     }
 
     .settings-card {
@@ -632,7 +558,7 @@
     }
 
     .settings-card span {
-        color: #7b5ac8;
+        color: var(--color-accent);
         font-size: 12px;
         font-weight: 900;
     }
@@ -651,10 +577,10 @@
     .language-setting select {
         width: 100%;
         min-width: 0;
-        border: 1px solid color-mix(in srgb, #7b5ac8 24%, transparent);
+        border: 1px solid var(--color-border);
         border-radius: 12px;
         padding: 11px 34px 11px 12px;
-        background: color-mix(in srgb, var(--card) 86%, #7b5ac8 14%);
+        background: var(--color-surface-soft);
         color: var(--text);
         font: inherit;
         font-size: 14px;
@@ -676,7 +602,8 @@
         height: 44px;
         flex: 0 0 auto;
         border-radius: var(--radius-lg);
-        background: linear-gradient(145deg, #8e75d4, #f3b7cb);
+        box-shadow: inset 0 0 0 1px var(--color-border);
+        background: var(--color-accent-soft);
     }
 
     .about-page {
@@ -699,7 +626,7 @@
         place-items: center;
         border-radius: var(--radius-lg);
         background: var(--color-surface-raised);
-        box-shadow: var(--shadow-md);
+        box-shadow: var(--shadow-sm);
         overflow: hidden;
     }
 
@@ -711,7 +638,7 @@
 
     .brand-block h2 {
         margin: 0;
-        color: #7453af;
+        color: var(--color-text);
         font-family: Georgia, "Times New Roman", serif;
         font-size: 40px;
         line-height: 1;
@@ -719,7 +646,7 @@
 
     .brand-block p {
         margin: 0;
-        color: #575463;
+        color: var(--color-text-soft);
         font-size: 15px;
         font-weight: 700;
     }
@@ -737,7 +664,6 @@
         color: inherit;
         text-align: left;
         box-shadow: var(--shadow-sm);
-        backdrop-filter: blur(24px);
     }
 
     .developer-card img {
@@ -745,7 +671,7 @@
         height: 58px;
         border-radius: 50%;
         object-fit: cover;
-        background: #eef0f5;
+        background: var(--color-surface-soft);
     }
 
     .developer-card span {
@@ -761,7 +687,7 @@
     }
 
     .developer-card strong {
-        color: #0f1014;
+        color: var(--color-text);
         font-size: 20px;
         font-weight: 900;
         line-height: 1.2;
@@ -775,7 +701,7 @@
     }
 
     .about-row strong {
-        color: #101116;
+        color: var(--color-text);
         font-size: 18px;
         font-weight: 850;
         line-height: 1.15;
@@ -799,7 +725,7 @@
         place-items: center;
         flex: 0 0 auto;
         margin-left: auto;
-        color: #9ca0a8;
+        color: var(--color-muted);
     }
 
     .developer-card i svg,
@@ -816,7 +742,6 @@
         border-radius: var(--radius-lg);
         background: var(--color-surface-raised);
         box-shadow: var(--shadow-sm);
-        backdrop-filter: blur(24px);
     }
 
     .about-row {
@@ -849,8 +774,7 @@
         padding: 6px 16px max(4px, var(--safe-bottom));
         border-top: 0;
         background: var(--color-surface-raised);
-        box-shadow: none;
-        backdrop-filter: blur(28px) saturate(1.18);
+        box-shadow: inset 0 1px 0 var(--color-border);
     }
 
     .bottom-tabs button {
@@ -861,12 +785,12 @@
         border: 0;
         border-radius: var(--radius-lg);
         background: transparent;
-        color: #8b8f98;
+        color: var(--color-muted);
         font-weight: 900;
     }
 
     .bottom-tabs button.active {
-        color: #050506;
+        color: var(--color-accent);
         background: transparent;
     }
 

@@ -703,10 +703,10 @@
         border-color: var(--color-accent);
     }
 
-    /* 已激活筛选的标签：实色高亮，区分于普通可点击标签 */
+    /* 已激活筛选的标签：淡底 + 强调色描边，区分于普通可点击标签 */
     .col-tag.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
         border-color: var(--color-accent);
     }
 

@@ -573,7 +573,7 @@
 
     .picker,
     .form {
-        border: 1px solid rgba(23, 27, 36, 0.08);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
         padding: 12px;
@@ -626,9 +626,9 @@
         display: grid;
         place-items: center;
         overflow: hidden;
-        border: 1px solid rgba(23, 27, 36, 0.12);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: var(--color-success-soft, var(--color-accent-quiet));
+        background: var(--color-surface-soft);
         color: var(--color-muted);
         font-size: 12px;
         font-weight: 800;
@@ -657,7 +657,7 @@
         width: 100%;
         min-width: 0;
         box-sizing: border-box;
-        border: 1px solid rgba(23, 27, 36, 0.12);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         padding: 8px 9px;
         background: var(--color-surface);
@@ -675,8 +675,8 @@
         min-height: 36px;
         border: 0;
         border-radius: var(--radius-sm);
-        background: var(--color-success);
-        color: var(--color-surface);
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
         font-weight: 900;
         font-size: 13px;
     }
@@ -689,9 +689,9 @@
     }
 
     button.secondary {
-        border: 1px solid rgba(31, 122, 90, 0.26);
-        background: var(--color-success-soft, var(--color-accent-quiet));
-        color: var(--color-success);
+        border: 1px solid var(--color-border);
+        background: var(--color-surface-soft);
+        color: var(--color-accent-deep);
     }
 
     .action-row {

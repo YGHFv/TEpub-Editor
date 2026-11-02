@@ -85,7 +85,7 @@
     }
 
     .font-preview-title {
-        color: #1f2d3d;
+        color: var(--color-text);
         font-size: 18px;
         font-weight: 700;
         line-height: 1.3;
@@ -126,7 +126,7 @@
 
     .font-preview-sample:focus {
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.16);
+        box-shadow: var(--focus-ring);
     }
 
     .font-stats {
@@ -182,13 +182,9 @@
 
     /* Modern UI overrides */
     /* NOTE: 页面原为 .image-preview-container, .font-preview-container 共享
-       渐变背景一条规则；此处拆出 .font-preview-container 份，页面保留图片份。 */
+       背景一条规则；此处拆出 .font-preview-container 份，页面保留图片份。 */
     .font-preview-container {
-        background: linear-gradient(
-            180deg,
-            rgba(247, 250, 253, 0.94),
-            rgba(238, 244, 248, 0.94)
-        );
+        background: var(--color-surface-soft);
     }
 
     .font-preview-container {
@@ -235,15 +231,11 @@
     }
 
     ::-webkit-scrollbar-track {
-        background: rgba(226, 235, 244, 0.72);
+        background: var(--color-surface-soft);
     }
 
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-border-strong);
         border-radius: 999px;
     }
 </style>

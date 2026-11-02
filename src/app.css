@@ -1,7 +1,17 @@
 /* =========================================================
    TEpub Editor — Design Tokens + Base (P1+P2)
-   单主色蓝 · 中性灰阶 · 语义色各一 · 统一 radius/shadow/motion
+   纸面暖灰中性色 · 单一墨蓝强调色 · 语义色各一（低饱和）· 无渐变
    约束：token 定义行之外不出现硬编码 #hex / rgb 硬色
+
+   配色原则（2026-10 改版，数值在 OKLCH 下定义后换算成 hex）：
+   - 这是做文字活的工作台，界面要退到文字后面：大面积只用近乎无彩的
+     暖灰（色相 85°、彩度 ≤0.01，读起来是「纸」不是「米黄」）。
+   - 强调色只有一个墨蓝，且只出现在「当前/主操作/焦点」三处；
+     不再用蓝→青渐变、玻璃模糊、彩色光晕来制造层次。
+   - 实心强调色只给主操作。「选中/当前」统一是 accent-soft 底 + accent-deep 字，
+     否则分段按钮的选中项比真正的主按钮还抢眼。
+   - 层次靠明度差 + 1px 分隔线，不靠阴影堆叠。
+   - 所有正文/说明文字对其底色 ≥ 4.5:1（muted 落在 hover 底上也满足）。
    ========================================================= */
 
 :root {
@@ -14,77 +24,74 @@
     "JetBrains Mono", "Cascadia Code", "Fira Code", "Consolas", "Monaco",
     "Courier New", monospace;
 
-  /* ——— Neutral ——— */
-  --color-canvas: #eef4f8;
-  --color-canvas-glow: #fbf7ec;
+  /* ——— Neutral：纸面暖灰 ——— */
+  --color-canvas: #f4f2ef;
   --color-surface: #ffffff;
-  --color-surface-soft: #f6f9fc;
-  --color-surface-raised: rgba(255, 255, 255, 0.92);
-  --color-hover: #eef6fb;
-  --color-active: #e2f0fb;
-  --color-border: #dce6ef;
-  --color-border-strong: #c2d1de;
-  --color-text: #172434;
-  --color-text-soft: #4d5d70;
-  --color-muted: #7c8a9a;
+  --color-surface-soft: #f9f8f6;
+  /* 历史上是半透明白 + backdrop-filter 的「毛玻璃」，现在一律实色：
+     半透明层叠在一起会把底下的东西透上来，层次反而糊 */
+  --color-surface-raised: #ffffff;
+  /* 书页底色：阅读器原书主题和标题行共用，要和 epubPaperTheme 的 PAPER_DARK_BG 一致 */
+  --color-paper: #ffffff;
+  --color-hover: #edece8;
+  --color-active: #e6e4df;
+  --color-border: #e0deda;
+  --color-border-strong: #cac7c2;
+  --color-text: #25231f;
+  --color-text-soft: #524f4a;
+  --color-muted: #66635d;
 
-  /* ——— Accent: 单主色蓝，soft/quiet 由主色派生 ——— */
-  --color-accent: #1677b8;
-  --color-accent-deep: #0d5f95;
-  --color-accent-soft: #e2f3ff;
-  --color-accent-quiet: #f1f8fd;
+  /* ——— Accent：唯一强调色（墨蓝），soft/quiet 由同色相派生 ——— */
+  --color-accent: #385c8a;
+  --color-accent-hover: #2b4e7a;
+  --color-accent-deep: #284972;
+  --color-accent-soft: #e3eaf4;
+  --color-accent-quiet: #f0f4f9;
   --color-accent-contrast: #ffffff;
 
-  /* ——— Semantic ——— */
-  --color-teal: #18a6a1;
-  --color-danger: #d74452;
-  --color-danger-soft: #fff0f2;
-  --color-warning: #e99b2f;
-  --color-warning-soft: #fff6df;
-  /* warning 本身太亮，当文字色放浅底上只有 2:1，另给一个可读的深一档 */
-  --color-warning-deep: #8a5a00;
-  --color-success: #238a62;
-  --color-violet: #7a6aa8;
-  --color-violet-deep: #62538e;
+  /* ——— Semantic：只表达状态，饱和度压低到和墨蓝同一档 ——— */
+  --color-danger: #a3463d;
+  --color-danger-soft: #fcedea;
+  --color-warning: #8d5d1c;
+  --color-warning-soft: #fcf1de;
+  /* 浅底上的警示文字再深一档 */
+  --color-warning-deep: #7b5020;
+  --color-success: #427550;
+  --color-success-soft: #e8f5eb;
 
-  /* ——— Gradients（由 token 派生，不在组件里另写） ——— */
-  --gradient-app:
-    radial-gradient(
-      circle at 12% 0%,
-      color-mix(in srgb, var(--color-canvas-glow) 92%, transparent),
-      transparent 30%
-    ),
-    radial-gradient(
-      circle at 88% 8%,
-      color-mix(in srgb, var(--color-accent-soft) 92%, transparent),
-      transparent 32%
-    ),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--color-surface) 96%, var(--color-canvas)),
-      var(--color-canvas) 48%,
-      var(--color-canvas-glow) 100%
-    );
-  --gradient-accent: linear-gradient(
-    135deg,
-    var(--color-accent) 0%,
-    var(--color-teal) 100%
+  /* ——— 遮罩 / 选区 ——— */
+  /* 弹窗遮罩：同一个暖黑，不同页面不再各写一份 rgba(15,23,42,…) */
+  /* 去掉模糊后遮罩要更实，否则背后的正文清晰可读，像从弹窗边上漏出来 */
+  --color-overlay: rgba(28, 26, 22, 0.45);
+  --color-overlay-strong: rgba(28, 26, 22, 0.64);
+  --color-selection: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --color-selection-focused: color-mix(
+    in srgb,
+    var(--color-accent) 30%,
+    transparent
   );
-  --gradient-danger: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-danger) 88%, white),
-    var(--color-danger) 100%
-  );
+  /* 查找命中 / 选中词的其它出现处 */
+  --color-match: color-mix(in srgb, var(--color-warning) 26%, transparent);
+
+  /* ——— 代码高亮（HTML/CSS/XML）：低彩度、同一明度带 ——— */
+  --syntax-tag: #385c8a;
+  --syntax-attr: #845738;
+  --syntax-string: #4f6d49;
+  --syntax-keyword: #764e72;
+  --syntax-number: #356e6e;
+  --syntax-comment: #73706a;
+  --syntax-meta: #66635d;
 
   /* ——— Radius / Shadow（克制：不靠阴影堆层次） ——— */
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
-  --shadow-xs: 0 1px 2px rgba(23, 36, 52, 0.05);
-  --shadow-sm: 0 2px 8px rgba(23, 36, 52, 0.06);
-  --shadow-md: 0 8px 24px rgba(23, 36, 52, 0.1);
-  --shadow-pop: 0 16px 48px rgba(23, 36, 52, 0.16);
+  /* 阴影色跟着中性色走暖黑，不再带蓝调 */
+  --shadow-xs: 0 1px 2px rgba(28, 26, 22, 0.05);
+  --shadow-sm: 0 2px 8px rgba(28, 26, 22, 0.06);
+  --shadow-md: 0 8px 24px rgba(28, 26, 22, 0.09);
+  --shadow-pop: 0 16px 48px rgba(28, 26, 22, 0.14);
 
   /* ——— Motion ——— */
   --ease-default: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -172,7 +179,7 @@
 
   /* ——— 标题行底色 ———
      标题行要和它下面那一页的底色连成一片，不能固定成 --color-surface：
-     页面底色是 --color-canvas（#eef4f8），标题行却用 --color-surface（#fff），
+     页面底色是 --color-canvas，标题行却用 --color-surface（#fff），
      两者在浅色主题下肉眼就能看出分界，深色主题同理。
 
      默认取 canvas（工具箱/书库/诊断这类页面的底色）。个别页面底色不同，
@@ -181,14 +188,13 @@
      注意这些变量挂在 .app-frame 上而不是 :root —— 覆盖规则也写在同一层，
      靠 .app-frame:has(...) 判定当前是哪一页。
 
-     前景色也一起变量化：阅读器的 dark 预设会把标题行底色变成 #191e26，
-     但全局主题可能还是浅色，这时 --color-text(#172434) 压在深底上
-     对比度只有 2.48:1，文字基本看不见。 */
+     前景色也一起变量化：阅读器的 dark 预设会把标题行底色变成深色，
+     但全局主题可能还是浅色，这时 --color-text 压在深底上
+     对比度只有 2.4:1 左右，文字基本看不见。 */
   --titlebar-bg: var(--color-canvas);
   --titlebar-fg: var(--color-text);
   --titlebar-fg-soft: var(--color-text-soft);
   --titlebar-muted: var(--color-muted);
-  --titlebar-accent: var(--color-accent-deep);
 }
 
 /* ================= Base ================= */
@@ -197,7 +203,7 @@ body {
   margin: 0;
   min-height: 100%;
   color: var(--color-text);
-  background: var(--gradient-app);
+  background: var(--color-canvas);
   font-family: var(--font-ui);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -246,16 +252,24 @@ body {
 }
 
 /* 阅读器的 dark 预设：底色变深，标题行文字必须跟着翻成浅色，
-   否则浅色全局主题下 --color-text 压在 #191e26 上对比度只有 2.48:1。 */
+   否则浅色全局主题下 --color-text 压在深底上对比度只有 2.4:1 左右。
+   取值与深色主题的 canvas/text 一致（阅读器 dark 预设也对齐它们）。 */
 .app-frame:has(
   .ka-view:not([data-ka-hidden="true"]) .rd-app[data-theme="dark"]
 ),
 .app-frame:has(.app-frame-body > .rd-app[data-theme="dark"]) {
-  --titlebar-bg: #191e26;
-  --titlebar-fg: #e8edf3;
-  --titlebar-fg-soft: #b6c2cf;
-  --titlebar-muted: #8b98a6;
-  --titlebar-accent: #7fb8dd;
+  --titlebar-bg: #1b1a18;
+  --titlebar-fg: #e4e3df;
+  --titlebar-fg-soft: #bebcb7;
+  --titlebar-muted: #a19e99;
+}
+
+/* 原书主题：底色跟应用主题走，前景色不用翻 */
+.app-frame:has(
+  .ka-view:not([data-ka-hidden="true"]) .rd-app[data-theme="book"]
+),
+.app-frame:has(.app-frame-body > .rd-app[data-theme="book"]) {
+  --titlebar-bg: var(--color-paper);
 }
 
 /* 自定义背景图：reader 把 --rd-bg 也一起改了，取不到就只能退回 canvas */
@@ -266,39 +280,8 @@ body {
   --titlebar-bg: var(--color-canvas);
 }
 
-/* 编辑器根容器是半透明的 rgba(246,250,253,.68)，直接拿来当标题行底色会
-   露出下面的东西。先合成到 canvas 上，得到等效的不透明色。 */
-.app-frame:has(.ka-view:not([data-ka-hidden="true"]) .app-container) {
-  --titlebar-bg: color-mix(
-    in srgb,
-    var(--color-surface-soft) 68%,
-    var(--color-canvas)
-  );
-}
-
-.app-frame:has(.app-frame-body > .app-container) {
-  --titlebar-bg: color-mix(
-    in srgb,
-    var(--color-surface-soft) 68%,
-    var(--color-canvas)
-  );
-}
-
-/* 这几个页面根容器不设背景，露出的是 body 的 --gradient-app 渐变。
-   标题行取渐变里同一段的近似色，保证上下连贯。 */
-.app-frame:has(
-  .ka-view:not([data-ka-hidden="true"])
-    :is(.advanced-page, .process-page, .font-page)
-),
-.app-frame:has(
-  .app-frame-body > :is(.advanced-page, .process-page, .font-page)
-) {
-  --titlebar-bg: color-mix(
-    in srgb,
-    var(--color-surface) 96%,
-    var(--color-canvas)
-  );
-}
+/* 编辑器 / 工具页的根容器现在都是实色 canvas（不再是半透明叠渐变），
+   标题行默认值 --color-canvas 已经和它们连成一片，不需要逐页再算等效色。 */
 
 .app-frame-body {
   position: relative;
@@ -485,39 +468,39 @@ textarea:disabled {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  background: var(--color-selection);
 }
 
+/* 原生控件（滑块、复选框、单选、进度条）默认是浏览器自己的亮蓝色，
+   在暖灰界面里会单独跳出来。统一染成强调色；页面里另写的 accent-color 仍会覆盖它。 */
+:root {
+  accent-color: var(--color-accent);
+}
+
+/* 滚动条：实色细条，静止时几乎隐形，悬停才加深 */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: color-mix(
-    in srgb,
-    var(--color-border) 42%,
-    var(--color-surface-soft)
-  );
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-border-strong) 92%, white),
-    var(--color-border-strong)
-  );
-  border: 2px solid
-    color-mix(in srgb, var(--color-border) 42%, var(--color-surface-soft));
+  background: var(--color-border-strong);
+  border: 2px solid transparent;
+  background-clip: padding-box;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-border-strong) 88%, var(--color-text-soft)),
-    color-mix(in srgb, var(--color-border-strong) 92%, var(--color-muted))
-  );
+  background: var(--color-muted);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .app-container,
@@ -587,12 +570,18 @@ textarea:disabled {
 .epub-confirm,
 .prompt-btn.confirm,
 .cover-source-btn.primary,
-.mini-btn.active,
 .proof-primary,
 .settings-shell-action-primary {
-  border-color: transparent;
-  background: var(--gradient-accent);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
   color: var(--color-accent-contrast);
+  box-shadow: none;
+}
+
+.mini-btn.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
   box-shadow: none;
 }
 
@@ -603,12 +592,8 @@ textarea:disabled {
 .cover-source-btn.primary:hover:not(:disabled),
 .proof-primary:hover:not(:disabled),
 .settings-shell-action-primary:hover:not(:disabled) {
-  border-color: transparent;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 92%, white),
-    color-mix(in srgb, var(--color-teal) 92%, white)
-  );
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
   color: var(--color-accent-contrast);
 }
 
@@ -616,24 +601,18 @@ textarea:disabled {
 .btn.primary:active:not(:disabled),
 .epub-confirm:active:not(:disabled),
 .settings-shell-action-primary:active:not(:disabled) {
-  border-color: transparent;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 92%, black),
-    color-mix(in srgb, var(--color-teal) 88%, black)
-  );
+  border-color: var(--color-accent-deep);
+  background: var(--color-accent-deep);
   color: var(--color-accent-contrast);
 }
 
+/* 禁用的主按钮不留实色：发灰的一块蓝还是会和旁边真正能点的主按钮抢视线 */
 .btn-primary:disabled,
 .btn.primary:disabled,
 .settings-shell-action-primary:disabled {
-  color: color-mix(in srgb, var(--color-accent-contrast) 80%, transparent);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 52%, transparent),
-    color-mix(in srgb, var(--color-teal) 52%, transparent)
-  );
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  background: var(--color-surface-soft);
   box-shadow: none;
 }
 
@@ -838,11 +817,8 @@ textarea:disabled {
 }
 
 .settings-shell-tabs .tab-btn:hover {
-  background: color-mix(
-    in srgb,
-    var(--color-accent-quiet) 72%,
-    var(--color-accent-soft) 28%
-  );
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 .settings-shell-tabs .tab-btn.active {
@@ -876,6 +852,8 @@ textarea:disabled {
   min-width: 132px;
   min-height: 42px;
   padding: 9px 18px;
+  /* 不写边框样式就会落回浏览器默认的 2px outset，主色一上就是一圈立体斜边 */
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 700;
@@ -1108,30 +1086,16 @@ textarea:disabled {
   padding: 16px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: color-mix(
-    in srgb,
-    var(--color-surface) 94%,
-    var(--color-accent-quiet)
-  );
+  background: var(--color-surface);
   cursor: pointer;
   transition:
     border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
     background var(--transition-fast);
 }
 
 .settings-shell .settings-toggle-card:hover {
-  border-color: color-mix(
-    in srgb,
-    var(--color-border) 55%,
-    var(--color-accent) 45%
-  );
-  box-shadow: var(--shadow-xs);
-  background: color-mix(
-    in srgb,
-    var(--color-surface) 90%,
-    var(--color-accent-quiet)
-  );
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-soft);
 }
 
 .settings-shell .settings-toggle-copy {
@@ -1370,53 +1334,53 @@ textarea:disabled {
     "JetBrains Mono", "Cascadia Code", "Fira Code", "Consolas", "Monaco",
     "Courier New", monospace;
 
-  /* 画布不要用接近纯黑的 #14181d：工具箱主页是大片纯画布、样式库是大片
-     surface 面板，两者摆在一起会像两个不同的应用。把画布抬到与表面同一
-     色相（墨蓝）上，页与页之间才连得上 */
-  --color-canvas: #191e26;
-  --color-canvas-glow: #212a36;
-  --color-surface: #1e2430;
-  --color-surface-soft: #242b38;
-  --color-surface-raised: rgba(30, 36, 48, 0.95);
-  --color-hover: #2a3343;
-  --color-active: #323d50;
-  --color-border: #2d3748;
-  --color-border-strong: #3d4b5f;
-  --color-text: #e2e8f0;
-  --color-text-soft: #b0bec5;
-  --color-muted: #6b7d8e;
-  --color-accent: #60a5fa;
-  --color-accent-deep: #93c5fd;
-  --color-accent-soft: #1e3a5f;
-  --color-accent-quiet: #172a42;
-  --color-accent-contrast: #10151b;
-  --color-teal: #4fd1c5;
-  --color-danger: #f87171;
-  --color-danger-soft: #3b1c1c;
-  --color-warning: #fbbf24;
-  --color-warning-soft: #3d3518;
-  /* 深色下 warning 已经足够亮，deep 就是它本身 */
-  --color-warning-deep: #fbbf24;
-  --color-success: #4ade80;
-  --color-violet: #a78bfa;
-  --color-violet-deep: #c4b5fd;
+  /* 深色同样是暖灰（同色相 85°），不是墨蓝也不是纯黑：
+     工具箱主页是大片画布、样式库是大片 surface 面板，两者明度只差一档，
+     页与页之间才连得上；强调色提亮成浅墨蓝，主按钮上的字用画布色。 */
+  --color-canvas: #1b1a18;
+  --color-surface: #201f1c;
+  --color-surface-soft: #252321;
+  --color-surface-raised: #262522;
+  --color-paper: #1b1a18;
+  --color-hover: #2c2b28;
+  --color-active: #34322f;
+  --color-border: #3b3936;
+  --color-border-strong: #504e4a;
+  --color-text: #e4e3df;
+  --color-text-soft: #bebcb7;
+  --color-muted: #a19e99;
+  --color-accent: #8fafd9;
+  --color-accent-hover: #a0bfe6;
+  --color-accent-deep: #acc8ed;
+  --color-accent-soft: #2d3642;
+  --color-accent-quiet: #24292e;
+  --color-accent-contrast: #1b1a18;
+  --color-danger: #db8b80;
+  --color-danger-soft: #3c2623;
+  --color-warning: #d9b271;
+  --color-warning-soft: #382d1a;
+  /* 深色下 warning 已经足够亮，deep 只比它再亮一点 */
+  --color-warning-deep: #deb97b;
+  --color-success: #83bc92;
+  --color-success-soft: #203024;
 
-  --gradient-app: linear-gradient(
-    135deg,
-    var(--color-canvas) 0%,
-    var(--color-canvas-glow) 48%,
-    color-mix(in srgb, var(--color-canvas) 92%, black) 100%
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-overlay-strong: rgba(0, 0, 0, 0.72);
+  --color-selection: color-mix(in srgb, var(--color-accent) 26%, transparent);
+  --color-selection-focused: color-mix(
+    in srgb,
+    var(--color-accent) 34%,
+    transparent
   );
-  --gradient-accent: linear-gradient(
-    135deg,
-    var(--color-accent) 0%,
-    var(--color-teal) 100%
-  );
-  --gradient-danger: linear-gradient(
-    135deg,
-    var(--color-danger) 0%,
-    color-mix(in srgb, var(--color-danger) 72%, black) 100%
-  );
+  --color-match: color-mix(in srgb, var(--color-warning) 24%, transparent);
+
+  --syntax-tag: #96b7e1;
+  --syntax-attr: #d9ad8a;
+  --syntax-string: #a2c29b;
+  --syntax-keyword: #cda6c8;
+  --syntax-number: #8ec3c2;
+  --syntax-comment: #94928d;
+  --syntax-meta: #a19e99;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.34);
@@ -1427,29 +1391,14 @@ textarea:disabled {
   --control-height: 34px;
 }
 
-:root[data-theme="dark"] ::-webkit-scrollbar-track {
-  background: color-mix(in srgb, var(--color-surface-soft) 72%, transparent);
-}
-
 :root[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: linear-gradient(
-    180deg,
-    var(--color-border-strong),
-    var(--color-border)
-  );
-  border-color: color-mix(in srgb, var(--color-surface-soft) 72%, transparent);
+  background: var(--color-border-strong);
+  background-clip: padding-box;
 }
 
 :root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-border-strong) 92%, white),
-    var(--color-border-strong)
-  );
-}
-
-:root[data-theme="dark"] ::selection {
-  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  background: var(--color-muted);
+  background-clip: padding-box;
 }
 
 /* Dark 兼容：收敛 !important 范围，改走 token */
@@ -1465,11 +1414,7 @@ textarea:disabled {
 :root[data-theme="dark"] .file-tree,
 :root[data-theme="dark"] .preview-pane,
 :root[data-theme="dark"] .proof-panel {
-  background: color-mix(
-    in srgb,
-    var(--color-surface) 88%,
-    transparent
-  ) !important;
+  background: var(--color-surface) !important;
   border-color: var(--color-border) !important;
   box-shadow: none !important;
 }
@@ -1597,14 +1542,19 @@ textarea:disabled {
 :root[data-theme="dark"] .editor-tab.active,
 :root[data-theme="dark"] .toc-item.active,
 :root[data-theme="dark"] .tree-node.selected,
-:root[data-theme="dark"] .vol-title,
+:root[data-theme="dark"] .vol-title.active,
 :root[data-theme="dark"] .tab.active,
+:root[data-theme="dark"] .mini-btn.active,
+:root[data-theme="dark"] .proof-tabs button.active,
 :root[data-theme="dark"] .settings-shell-tabs .tab-btn.active {
   background: var(--color-accent-soft) !important;
-  border-color: var(--color-accent) !important;
+  border-color: color-mix(
+    in srgb,
+    var(--color-accent) 40%,
+    transparent
+  ) !important;
   color: var(--color-accent-deep) !important;
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--color-accent) 18%, transparent) !important;
+  box-shadow: none !important;
 }
 
 /* 深色输入兜底：同样用 :where() 压到 0,1,0，
@@ -1634,7 +1584,6 @@ textarea:disabled {
 
 :root[data-theme="dark"] .tree-header h3,
 :root[data-theme="dark"] .settings-panel h3,
-:root[data-theme="dark"] .section-title,
 :root[data-theme="dark"] .proof-title,
 :root[data-theme="dark"] .dialog-header,
 :root[data-theme="dark"] .prompt-title,
@@ -1669,14 +1618,34 @@ textarea:disabled {
 :root[data-theme="dark"] .epub-confirm,
 :root[data-theme="dark"] .prompt-btn.confirm,
 :root[data-theme="dark"] .cover-source-btn.primary,
-:root[data-theme="dark"] .mini-btn.active,
-:root[data-theme="dark"] .proof-tabs button.active,
 :root[data-theme="dark"] .proof-primary {
-  background: var(--gradient-accent) !important;
-  border-color: transparent !important;
-  /* 渐变主色是亮色，文字必须用对比色；
+  background: var(--color-accent) !important;
+  border-color: var(--color-accent) !important;
+  /* 主色是浅墨蓝，文字必须用对比色（画布色）；
      用 --color-surface 在深色下会变成深灰字，和浅色主题的主按钮完全不同 */
   color: var(--color-accent-contrast) !important;
+}
+
+:root[data-theme="dark"] .btn-primary:hover:not(:disabled),
+:root[data-theme="dark"] .btn.primary:hover:not(:disabled),
+:root[data-theme="dark"] .epub-confirm:hover:not(:disabled),
+:root[data-theme="dark"] .prompt-btn.confirm:hover:not(:disabled),
+:root[data-theme="dark"] .cover-source-btn.primary:hover:not(:disabled),
+:root[data-theme="dark"] .proof-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover) !important;
+  border-color: var(--color-accent-hover) !important;
+  color: var(--color-accent-contrast) !important;
+}
+
+:root[data-theme="dark"] .btn-primary:disabled,
+:root[data-theme="dark"] .btn.primary:disabled,
+:root[data-theme="dark"] .epub-confirm:disabled,
+:root[data-theme="dark"] .prompt-btn.confirm:disabled,
+:root[data-theme="dark"] .cover-source-btn.primary:disabled,
+:root[data-theme="dark"] .proof-primary:disabled {
+  background: var(--color-surface-soft) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-muted) !important;
 }
 
 :root[data-theme="dark"] .btn.danger,

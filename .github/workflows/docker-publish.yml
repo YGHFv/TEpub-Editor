@@ -37,6 +37,9 @@ jobs:
       - name: Run frontend tests
         run: pnpm test
 
+      - name: Run Web API security regression tests
+        run: pnpm test:server
+
   docker:
     needs: test
     runs-on: ubuntu-22.04

@@ -2,6 +2,13 @@
 // Keep placeholder names identical to the Simplified Chinese source strings.
 
 export const RUNTIME_EN_MESSAGES: Record<string, string> = {
+  "解析目录…": "Reading the table of contents…",
+  "渲染…": "Rendering…",
+  原书: "Original",
+  章节加载失败: "Failed to load chapter",
+  "原书主题按书自带的样式显示。要调整字体、行距和字色，请换用其它主题。":
+    "The Original theme shows the book's own styles. Switch to another theme to change the font, line spacing and text color.",
+  头图裁剪预览: "Header image crop preview",
   "，失败 {count} 本：": ", {count} failed:",
   "... 还有 {count} 条未显示": "... {count} more not shown",
   "。设置会按账号独立保存。":

@@ -12,7 +12,8 @@ use crate::epub::{
     ChapterInfo, EpubMetadata, EpubParsedMeta, EpubRewrite, RegexRule,
 };
 use crate::fs_utils::{
-    app_data_root, build_processed_epub_path, ensure_dir, lock_epub_cache, sanitize_filename_part,
+    app_data_root, build_processed_epub_path, confined_path, ensure_dir, lock_epub_cache,
+    sanitize_filename_part,
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -359,9 +360,7 @@ pub async fn mobile_update_epub_metadata(
 
         if let Some(root) = temp_root {
             let (temp_opf_path, _) = read_opf_from_dir(&root)?;
-            let temp_opf_disk_path = temp_opf_path
-                .split('/')
-                .fold(root.clone(), |acc, part| acc.join(part));
+            let temp_opf_disk_path = confined_path(&root, &temp_opf_path)?;
             if let Some(parent) = temp_opf_disk_path.parent() {
                 fs::create_dir_all(parent).map_err(|e| format!("创建 OPF 目录失败: {}", e))?;
             }
@@ -412,9 +411,7 @@ pub async fn mobile_update_epub_cover(
         if let Some(root) = temp_root {
             let (opf_path, opf_xml) = read_opf_from_dir(&root)?;
             if let Some(cover_internal) = locate_cover_in_opf(&opf_path, &opf_xml) {
-                let cover_disk_path = cover_internal
-                    .split('/')
-                    .fold(root.clone(), |acc, part| acc.join(part));
+                let cover_disk_path = confined_path(&root, &cover_internal)?;
                 if let Some(parent) = cover_disk_path.parent() {
                     fs::create_dir_all(parent).map_err(|e| format!("创建封面目录失败: {}", e))?;
                 }

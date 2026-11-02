@@ -45,4 +45,20 @@ import { t as translate } from "$lib/i18n.svelte";
       '<title>{__tepubT("EPUB 结构诊断 - TEpub Editor")}</title>',
     );
   });
+
+  // svelte 的 parse() 不把开头的 UTF-8 BOM 算进节点偏移；预处理如果拿带 BOM 的原文去切，
+  // 每处替换都会整体左移一个字符，生成 `<div class="loading"{t("加载中...")}.</div>`
+  // 这种坏标签。dev server 不剥 BOM，页面直接 500（rollup 打包前会剥，构建不受影响）。
+  it("keeps edit offsets aligned when the file starts with a BOM", () => {
+    const content = `\uFEFF<script lang="ts"></script>
+<div class="loading">加载中...</div>`;
+    const result = i18nMarkupPreprocess().markup({
+      content,
+      filename: "Demo.svelte",
+    });
+
+    expect(result?.code).toContain(
+      '<div class="loading">{__tepubT("加载中...")}</div>',
+    );
+  });
 });

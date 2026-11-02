@@ -11,11 +11,13 @@
 /**
  * 深色模式下书页纸张底色。
  * 取 `--color-canvas` 的深色值，让书页和整个应用是同一套深色，
- * 不要用纯黑 —— 纯黑会把界面切成「墨蓝外壳 + 黑洞书页」两块。
+ * 不要用纯黑 —— 纯黑会把界面切成「暖灰外壳 + 黑洞书页」两块。
  */
-export const PAPER_DARK_BG = "#191e26";
+export const PAPER_DARK_BG = "#1b1a18";
 /** 深色模式下书页默认文字色（同 --color-text 深色值） */
-export const PAPER_DARK_TEXT = "#e2e8f0";
+export const PAPER_DARK_TEXT = "#e4e3df";
+
+import { upsertBookStyle } from "./epubEditor/safeContent";
 
 const STYLE_ID = "tepub-paper-theme";
 
@@ -33,6 +35,36 @@ function luminance(color: string): number | null {
   if (!rgba) return null;
   const [r, g, b] = rgba;
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+/**
+ * 找出字色是黑白灰、且满足条件的元素，按「标签 + 类名」返回选择器。
+ * 同类元素样式基本一致，每类只量一次。彩色字是书特意标的，不会出现在结果里。
+ */
+export function neutralTextSelectors(
+  root: Element,
+  matches: (luminance: number, element: Element) => boolean,
+): string[] {
+  const view = root.ownerDocument.defaultView;
+  if (!view) return [];
+  const seen = new Set<string>();
+  const selectors: string[] = [];
+  for (const element of Array.from(root.querySelectorAll("*"))) {
+    if (element.localName === "style") continue;
+    const selector =
+      CSS.escape(element.localName) +
+      Array.from(element.classList)
+        .map((name) => `.${CSS.escape(name)}`)
+        .join("");
+    if (seen.has(selector)) continue;
+    seen.add(selector);
+    const color = view.getComputedStyle(element).color;
+    const rgb = parseRgb(color);
+    if (!rgb || Math.max(...rgb) - Math.min(...rgb) > 24) continue;
+    const value = luminance(color);
+    if (value !== null && matches(value, element)) selectors.push(selector);
+  }
+  return selectors;
 }
 
 /** 独立的预览文档：把书页底色直接写进 HTML，避免 srcdoc 首帧白闪 */
@@ -55,9 +87,10 @@ export function applyPaperTheme(
   dark: boolean,
 ) {
   if (!doc || !doc.documentElement) return;
-  const existing = doc.getElementById(STYLE_ID);
+  // 先摘掉上一次的覆盖再量：否则第二次量到的已经是深色，会判定「不用覆盖」，
+  // 把书页刷回白底
+  doc.getElementById(STYLE_ID)?.remove();
   if (!dark) {
-    existing?.remove();
     doc.documentElement.style.removeProperty("color-scheme");
     return;
   }
@@ -71,6 +104,12 @@ export function applyPaperTheme(
   const overrideBodyBg = bodyBg === null || bodyBg > 0.62;
   // 文字够亮就不动，深色文字才换成夜间前景色
   const overrideText = textLum !== null && textLum < 0.42;
+  // 书常把黑字直接写在元素上（p{color:#000}、h1{color:#000}），只改 body 的话
+  // 还是黑字压在深底上。书自己把 body 刷成深底的，字色就是配好的，不要再改
+  const darkText =
+    overrideBodyBg && body
+      ? neutralTextSelectors(body, (value) => value < 0.42)
+      : [];
 
   // 只给 body 上色，绝不给 html 设背景：html 一旦有不透明底色，body 的
   // 背景就不再向画布传播，整页背景图会被裁进 body 盒子，预览只剩一条。
@@ -80,15 +119,10 @@ export function applyPaperTheme(
       ? `body { background-color: ${PAPER_DARK_BG} !important; }`
       : "",
     overrideText ? `body { color: ${PAPER_DARK_TEXT} !important; }` : "",
+    darkText.length
+      ? `${darkText.join(", ")} { color: ${PAPER_DARK_TEXT} !important; }`
+      : "",
   ].filter(Boolean);
 
-  const css = rules.join("\n");
-  if (existing) {
-    if (existing.textContent !== css) existing.textContent = css;
-    return;
-  }
-  const style = doc.createElement("style");
-  style.id = STYLE_ID;
-  style.textContent = css;
-  (doc.head ?? doc.documentElement).appendChild(style);
+  upsertBookStyle(doc, STYLE_ID, rules.join("\n"));
 }

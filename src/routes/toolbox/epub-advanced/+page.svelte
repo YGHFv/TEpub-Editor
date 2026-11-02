@@ -826,8 +826,9 @@
         display: grid;
         place-items: center;
         border-radius: var(--radius-md);
-        background: var(--color-accent-quiet);
-        color: var(--color-accent);
+        background: var(--color-surface-soft);
+        color: var(--color-text-soft);
+        box-shadow: inset 0 0 0 1px var(--color-border);
         font-size: 10px;
         font-weight: 900;
     }
@@ -947,13 +948,13 @@
         gap: 10px;
         border: 1px dashed var(--color-border-strong);
         border-radius: var(--radius-md);
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
         cursor: pointer;
     }
     .drop-zone:hover,
     .drop-zone.drag-active {
         border-color: var(--color-accent);
-        background: var(--color-surface);
+        background: var(--color-surface-soft);
     }
     .drop-icon {
         width: 48px;
@@ -961,7 +962,7 @@
         display: grid;
         place-items: center;
         border-radius: 50%;
-        background: var(--color-accent-quiet);
+        background: var(--color-accent-soft);
         color: var(--color-accent);
         font-size: 27px;
     }
@@ -1017,12 +1018,12 @@
         display: grid;
         place-items: center;
         border-radius: var(--radius-xs);
-        background: #e0ebf2;
+        background: var(--color-accent-quiet);
         color: var(--color-accent);
         font-size: 8px;
     }
     .file-list small {
-        color: #8390a2;
+        color: var(--color-muted);
     }
     .run {
         align-self: center;
@@ -1041,13 +1042,13 @@
         justify-content: space-between;
         gap: 12px;
         padding: 13px 16px;
-        border-bottom: 1px solid #e2e7ed;
+        border-bottom: 1px solid var(--color-border);
     }
     .chapters > header strong {
         font-size: 12px;
     }
     .chapters > header span {
-        color: #79879a;
+        color: var(--color-muted);
         font-size: 9px;
     }
     .chapters > div {
@@ -1076,7 +1077,7 @@
         color: var(--color-muted);
     }
     .result.error {
-        border-color: #e7bebe;
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
         background: var(--color-danger-soft);
     }
     .result h3 {
@@ -1105,7 +1106,7 @@
         justify-content: space-between;
         gap: 12px;
         padding: 11px 13px;
-        border: 1px solid #dce4ec;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
     }
     .outputs article div {
@@ -1118,16 +1119,16 @@
         font-size: 11px;
     }
     .outputs span {
-        color: #7b899b;
+        color: var(--color-muted);
         font-size: 9px;
     }
     .outputs button {
         min-height: 33px;
         padding: 0 13px;
-        border: 1px solid #26704b;
+        border: 1px solid var(--color-border-strong);
         border-radius: var(--radius-xs);
-        background: #26704b;
-        color: #fff;
+        background: var(--color-surface);
+        color: var(--color-accent);
         font-size: 10px;
         font-weight: 800;
         cursor: pointer;

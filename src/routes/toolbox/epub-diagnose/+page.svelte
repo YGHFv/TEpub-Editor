@@ -517,11 +517,11 @@
         cursor: pointer;
     }
     .file-list button:hover {
-        background: var(--color-accent-quiet);
+        background: var(--color-hover);
     }
     .file-list button.active {
-        border-color: var(--color-border);
-        background: var(--color-border);
+        border-color: var(--color-accent-soft);
+        background: var(--color-accent-soft);
     }
     .file-state {
         width: 26px;
@@ -530,16 +530,16 @@
         place-items: center;
         border-radius: 50%;
         background: var(--color-warning-soft);
-        color: #a86600;
+        color: var(--color-warning-deep);
         font-weight: 900;
     }
     .file-state.error {
-        background: #ffe5e5;
-        color: #c52a2a;
+        background: var(--color-danger-soft);
+        color: var(--color-danger);
     }
     .file-state.clean {
-        background: #ddf6e8;
-        color: #187848;
+        background: var(--color-success-soft);
+        color: var(--color-success);
     }
     .file-copy {
         min-width: 0;
@@ -553,7 +553,7 @@
         font-size: 12px;
     }
     .file-copy small {
-        color: #78879b;
+        color: var(--color-muted);
         font-size: 10px;
     }
     .pending-file {
@@ -592,24 +592,25 @@
     }
     .report-head p {
         margin: 0;
-        color: #6d7c91;
+        color: var(--color-muted);
         font-size: 12px;
         overflow-wrap: anywhere;
     }
     .result-badge {
         flex: 0 0 auto;
         padding: 7px 11px;
-        border: 1px solid #edc77e;
+        border: 1px solid
+            color-mix(in srgb, var(--color-warning) 35%, transparent);
         border-radius: 999px;
         background: var(--color-warning-soft);
-        color: #925c00;
+        color: var(--color-warning-deep);
         font-size: 11px;
         font-weight: 800;
     }
     .result-badge.clean {
-        border-color: #91d0ad;
-        background: #e7f8ee;
-        color: #176d42;
+        border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+        background: var(--color-success-soft);
+        color: var(--color-success);
     }
     .metrics {
         display: grid;
@@ -622,22 +623,22 @@
         justify-content: space-between;
         gap: 8px;
         padding: 13px 15px;
-        border: 1px solid #d9e2ec;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
     }
     .metrics span {
-        color: #758399;
+        color: var(--color-muted);
         font-size: 11px;
     }
     .metrics strong {
         font-size: 20px;
     }
     .metrics .error-metric strong {
-        color: #c52a2a;
+        color: var(--color-danger);
     }
     .metrics .warning-metric strong {
-        color: #a86600;
+        color: var(--color-warning-deep);
     }
     .issue-toolbar {
         display: flex;
@@ -662,13 +663,13 @@
         border: 0;
         border-radius: var(--radius-xs);
         background: transparent;
-        color: #68778d;
+        color: var(--color-muted);
         font-size: 11px;
         cursor: pointer;
     }
     .filter-tabs button.active {
-        background: #e4f0f7;
-        color: #155f8a;
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
         font-weight: 800;
     }
     .issue-list {
@@ -684,14 +685,15 @@
         grid-template-columns: 30px minmax(0, 1fr);
         gap: 10px;
         padding: 13px;
-        border: 1px solid #ead8b9;
-        border-left: 3px solid #d39228;
+        border: 1px solid
+            color-mix(in srgb, var(--color-warning) 35%, transparent);
+        border-left: 3px solid var(--color-warning);
         border-radius: var(--radius-sm);
         background: var(--color-warning-soft);
     }
     .issue-row.error {
-        border-color: #eccaca;
-        border-left-color: #cc3b3b;
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+        border-left-color: var(--color-danger);
         background: var(--color-danger-soft);
     }
     .level-icon {
@@ -701,12 +703,12 @@
         place-items: center;
         border-radius: var(--radius-xs);
         background: var(--color-warning-soft);
-        color: #9c6509;
+        color: var(--color-warning-deep);
         font-weight: 900;
     }
     .issue-row.error .level-icon {
-        background: #ffe3e3;
-        color: #bd2929;
+        background: var(--color-danger-soft);
+        color: var(--color-danger);
     }
     .issue-title {
         display: flex;
@@ -721,19 +723,19 @@
         padding: 2px 5px;
         border-radius: var(--radius-xs);
         background: var(--color-canvas);
-        color: #67758a;
+        color: var(--color-muted);
         font-size: 9px;
     }
     .issue-row p {
         margin: 5px 0 0;
-        color: #4e5d72;
+        color: var(--color-text-soft);
         font-size: 12px;
         line-height: 1.5;
     }
     .issue-path {
         display: block;
         margin-top: 7px;
-        color: #7a889b;
+        color: var(--color-muted);
         font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
         font-size: 10px;
         overflow-wrap: anywhere;
@@ -746,9 +748,9 @@
         justify-content: center;
         min-height: 220px;
         padding: 30px;
-        border: 1px solid #d9e5de;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
-        background: #f9fffb;
+        background: var(--color-surface);
         text-align: center;
     }
     .clean-state > span {
@@ -758,19 +760,19 @@
         place-items: center;
         margin-bottom: 12px;
         border-radius: 50%;
-        background: #dbf5e6;
-        color: #187848;
+        background: var(--color-success-soft);
+        color: var(--color-success);
         font-size: 22px;
         font-weight: 900;
     }
     .clean-state p {
         margin: 7px 0 0;
-        color: #718096;
+        color: var(--color-muted);
         font-size: 12px;
     }
     .no-filter-result {
         min-height: 120px;
-        color: #77869a;
+        color: var(--color-muted);
         font-size: 12px;
     }
     .floating-error {

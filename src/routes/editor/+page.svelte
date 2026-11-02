@@ -7581,8 +7581,8 @@
                         取消
                     </button>
                     <button
-                        class="btn-small"
-                        style="flex: 1; max-width: 120px; background: linear-gradient(135deg, var(--color-accent), var(--color-accent)); color: white; border: none;"
+                        class="btn-small epub-confirm"
+                        style="flex: 1; max-width: 120px; background: var(--color-accent); color: var(--color-accent-contrast); border: none;"
                         on:click={confirmRestore}
                     >
                         确认回退
@@ -7756,7 +7756,7 @@
         left: 0;
         width: 100%;
         height: 100%;
-        background: rgba(0, 0, 0, 0.5);
+        background: var(--color-overlay);
         display: flex;
         justify-content: center;
         align-items: center;
@@ -7767,7 +7767,7 @@
         background: var(--color-surface);
         padding: 20px;
         border-radius: var(--radius-sm);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        box-shadow: var(--shadow-md);
         min-width: 300px;
         color: var(--color-text);
     }
@@ -7933,9 +7933,9 @@
     }
 
     .proof-tabs button.active {
-        background: var(--color-accent);
+        background: var(--color-accent-soft);
         border-color: var(--color-accent);
-        color: var(--color-accent-contrast);
+        color: var(--color-accent-deep);
     }
 
     .proof-body {
@@ -8028,7 +8028,7 @@
 
     .proof-row input:focus {
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(0, 102, 184, 0.18);
+        box-shadow: var(--focus-ring);
     }
 
     .proof-check {
@@ -8122,7 +8122,7 @@
         background: var(--color-surface-soft);
         color: var(--color-text-soft);
         font-weight: 800;
-        box-shadow: 0 1px 0 #e6edf3;
+        box-shadow: 0 1px 0 var(--color-border);
     }
 
     .proof-preview-row.volume .cell-changed {
@@ -8205,7 +8205,7 @@
         padding: 8px 10px;
         border-radius: var(--radius-xs);
         background: var(--color-surface-soft);
-        border: 1px solid #e5e8ed;
+        border: 1px solid var(--color-border);
     }
 
     .ai-proof-log {
@@ -8268,8 +8268,8 @@
         gap: 8px;
         align-items: center;
         padding: 8px 10px;
-        border-top: 1px solid #e7edf3;
-        border-bottom: 1px solid #e7edf3;
+        border-top: 1px solid var(--color-border);
+        border-bottom: 1px solid var(--color-border);
         background: var(--color-surface-soft);
         color: var(--color-text-soft);
         font-size: 12px;
@@ -8279,7 +8279,7 @@
         min-width: 0;
         height: 30px;
         padding: 0 8px;
-        border: 1px solid #dce4ec;
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-xs);
         background: var(--color-surface);
         color: var(--color-text-soft);
@@ -8389,19 +8389,20 @@
     }
 
     .approval-result-link:hover {
-        background: #f7fbff;
+        background: var(--color-hover);
     }
 
     .approval-result-link:focus {
         outline: none;
-        background: #f2f9ff;
-        box-shadow: inset 0 0 0 1px rgba(0, 102, 184, 0.24);
+        background: var(--color-accent-quiet);
+        box-shadow: inset 0 0 0 1px
+            color-mix(in srgb, var(--color-accent) 40%, transparent);
     }
 
     .approval-result-cell small {
         display: block;
         width: 100%;
-        color: #637588;
+        color: var(--color-muted);
         font-size: 12px;
         line-height: 1.45;
         white-space: normal;
@@ -8475,7 +8476,7 @@
         box-sizing: border-box;
         padding: 10px 15px;
         background: var(--color-surface-soft);
-        border-bottom: 1px solid #eceff1;
+        border-bottom: 1px solid var(--color-border);
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -8490,7 +8491,7 @@
     .modal-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.5);
+        background: var(--color-overlay);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -8663,8 +8664,10 @@
         bottom: 8px;
         width: auto;
         border-radius: 999px;
-        background: rgba(0, 0, 0, 0.58);
-        color: white;
+        /* 提示条压在封面图上：底永远是深遮罩，字就固定用白；
+           不能用 --color-surface，深色主题下它是深灰，会和遮罩糊成一片 */
+        background: var(--color-overlay-strong);
+        color: #fff;
         font-size: 11px;
         padding: 4px 8px;
         text-align: center;
@@ -8697,10 +8700,9 @@
     }
 
     .cover-source-btn.primary {
-        border-color: transparent;
-        background: linear-gradient(135deg, #2098d1, #14a89d);
-        /* 背景是写死的深色渐变，文字也必须固定用白色，不能跟主题变 */
-        color: #fff;
+        border-color: var(--color-accent);
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
     }
 
     .cover-source-btn:hover:not(:disabled) {
@@ -8810,7 +8812,7 @@
         height: auto;
         min-height: 0;
         flex: 0 0 auto;
-        background: #f3f7fa;
+        background: var(--color-surface-soft);
     }
 
     .cover-result-card img {
@@ -8854,18 +8856,19 @@
     .epub-status-line {
         margin: -2px 0 12px;
         padding: 10px 12px;
-        border: 1px solid rgba(31, 142, 186, 0.24);
+        border: 1px solid
+            color-mix(in srgb, var(--color-accent) 24%, transparent);
         border-radius: var(--radius-sm);
-        background: rgba(31, 142, 186, 0.08);
+        background: var(--color-accent-quiet);
         color: var(--color-accent-deep);
         font-size: 13px;
         font-weight: 700;
     }
 
     .epub-status-line.success {
-        border-color: rgba(20, 168, 157, 0.3);
-        background: rgba(20, 168, 157, 0.1);
-        color: #0b776f;
+        border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+        background: var(--color-success-soft);
+        color: var(--color-success);
     }
 
     .epub-modal-footer {
@@ -8938,7 +8941,7 @@
     }
     .err-tag:hover {
         background: var(--color-danger-soft);
-        border-color: #ef5350;
+        border-color: color-mix(in srgb, var(--color-danger) 38%, transparent);
     }
     .err-tag-title {
         font-weight: bold;
@@ -8957,7 +8960,7 @@
     .err-tag-count {
         flex-shrink: 0;
         margin-left: auto;
-        color: #6b7280;
+        color: var(--color-muted);
         font-size: 11px;
         font-weight: 700;
         font-family: monospace;
@@ -8999,13 +9002,13 @@
 
     /* Modern UI overrides */
     :global(body) {
-        background: var(--gradient-app);
+        background: var(--color-canvas);
         color: var(--color-text);
         font-family: var(--font-ui);
     }
 
     .app-container {
-        background: rgba(246, 250, 253, 0.68);
+        background: var(--color-canvas);
     }
 
     button {
@@ -9013,11 +9016,7 @@
         min-width: 38px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;
@@ -9049,44 +9048,54 @@
 
     .btn.primary,
     .epub-confirm {
-        background: var(--gradient-accent);
-        border-color: transparent;
+        background: var(--color-accent);
+        border-color: var(--color-accent);
         color: var(--color-accent-contrast);
         box-shadow: none;
+    }
+
+    /* 作用域内的 button:hover 特异性更高，需单独保住主色填充 */
+    .btn.primary:hover:not(:disabled),
+    .epub-confirm:hover:not(:disabled),
+    .proof-primary:hover:not(:disabled),
+    .cover-source-btn.primary:hover:not(:disabled) {
+        background: var(--color-accent-hover);
+        border-color: var(--color-accent-hover);
+        color: var(--color-accent-contrast);
     }
 
     .btn.secondary,
     .epub-cancel,
     .btn-small {
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
         color: var(--color-text-soft);
     }
 
     .btn.danger {
-        background: var(--gradient-danger);
-        border-color: transparent;
-        color: var(--color-surface);
+        background: var(--color-danger);
+        border-color: var(--color-danger);
+        color: var(--color-accent-contrast);
+    }
+
+    .btn.danger:hover:not(:disabled) {
+        background: var(--color-danger);
+        border-color: var(--color-danger);
+        color: var(--color-accent-contrast);
     }
 
     .main-body {
-        background: rgba(239, 245, 250, 0.78);
+        background: var(--color-canvas);
     }
 
     .proof-panel {
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
         border-right: 1px solid var(--color-border);
-        box-shadow: 10px 0 30px rgba(23, 36, 52, 0.05);
-        backdrop-filter: blur(16px);
     }
 
     .proof-header,
     .proof-tabs,
     .proof-footer {
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            rgba(246, 249, 252, 0.9)
-        );
+        background: var(--color-surface-soft);
         border-color: var(--color-border);
     }
 
@@ -9102,21 +9111,23 @@
     }
 
     .proof-body {
-        background: linear-gradient(
-            180deg,
-            var(--color-surface-soft),
-            rgba(246, 249, 252, 0.64)
-        );
+        background: var(--color-surface-soft);
     }
 
     .proof-tabs button {
         border-radius: var(--radius-xs);
     }
 
-    .proof-tabs button.active,
+    .proof-tabs button.active {
+        background: var(--color-accent-soft);
+        border-color: var(--color-accent);
+        color: var(--color-accent-deep);
+        box-shadow: none;
+    }
+
     .proof-primary {
-        background: var(--gradient-accent);
-        border-color: transparent;
+        background: var(--color-accent);
+        border-color: var(--color-accent);
         color: var(--color-accent-contrast);
         box-shadow: none;
     }
@@ -9187,8 +9198,7 @@
     }
 
     .sidebar-mask {
-        background: rgba(23, 36, 52, 0.28);
-        backdrop-filter: blur(4px);
+        background: var(--color-overlay);
     }
 
     .toc-count {
@@ -9197,29 +9207,25 @@
 
     .editor-wrapper {
         background: var(--color-surface);
-        box-shadow: inset 1px 0 0 var(--color-surface-raised);
     }
 
     .loading {
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
         color: var(--color-muted);
-        backdrop-filter: blur(8px);
     }
 
     .dialog-overlay,
     .modal-overlay {
-        background: rgba(14, 24, 36, 0.36);
-        backdrop-filter: blur(10px);
+        background: var(--color-overlay);
     }
 
     .dialog,
     .modal-content {
-        background: var(--color-surface-raised);
-        border: 1px solid var(--color-surface-raised);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-pop);
         color: var(--color-text);
-        backdrop-filter: blur(18px) saturate(1.08);
     }
 
     .dialog {
@@ -9241,11 +9247,7 @@
 
     .p-header,
     .find-header {
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            rgba(246, 249, 252, 0.9)
-        );
+        background: var(--color-surface-soft);
         border-bottom: 1px solid var(--color-border);
     }
 
@@ -9276,11 +9278,7 @@
     .epub-cover-preview {
         border-color: var(--color-border);
         border-radius: var(--radius-md);
-        background: linear-gradient(
-            135deg,
-            var(--color-surface-raised),
-            rgba(226, 243, 255, 0.54)
-        );
+        background: var(--color-surface-soft);
     }
 
     .epub-cover-preview:hover {
@@ -9295,14 +9293,18 @@
 
     .err-tag {
         background: var(--color-danger-soft);
-        border-color: rgba(215, 68, 82, 0.22);
+        border-color: color-mix(in srgb, var(--color-danger) 22%, transparent);
         border-radius: var(--radius-sm);
         color: var(--color-danger);
     }
 
     .err-tag:hover {
-        background: #ffe7eb;
-        border-color: rgba(215, 68, 82, 0.38);
+        background: color-mix(
+            in srgb,
+            var(--color-danger) 8%,
+            var(--color-danger-soft)
+        );
+        border-color: color-mix(in srgb, var(--color-danger) 38%, transparent);
     }
 
     .err-tag-msg {
@@ -9332,11 +9334,7 @@
     }
 
     .scroll-p::-webkit-scrollbar-thumb {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-border-strong);
         border-radius: 999px;
     }
 

@@ -2145,8 +2145,10 @@
         box-sizing: border-box;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-xs);
-        background: #111827;
-        color: var(--color-border);
+        /* 代码块跟随主题：不再写死深色底，外层 .style-detail 是 surface-soft，
+           这里用 surface 与代码标签同底，靠边框分隔 */
+        background: var(--color-surface);
+        color: var(--color-text);
         font-size: 12px;
         line-height: 1.55;
         overflow: auto;

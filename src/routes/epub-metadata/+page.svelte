@@ -639,7 +639,7 @@
     .input-group input:focus {
         outline: none;
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        box-shadow: var(--focus-ring);
     }
 
     .divider {
@@ -709,7 +709,7 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        background: white;
+        background: var(--color-surface);
         padding: 4px 6px;
         border-radius: var(--radius-xs);
         border: 1px solid var(--color-border);
@@ -865,7 +865,7 @@
         margin-left: 8px;
         padding: 1px 6px;
         border-radius: 999px;
-        background: rgba(52, 152, 219, 0.12);
+        background: var(--color-accent-soft);
         color: var(--color-accent-deep);
         font-style: normal;
         font-size: 0.72rem;
@@ -885,7 +885,7 @@
     .btn-cancel {
         padding: 8px 20px;
         border: 1px solid var(--color-border);
-        background: white;
+        background: var(--color-surface);
         border-radius: var(--radius-xs);
         cursor: pointer;
         font-size: 0.9rem;
@@ -898,8 +898,8 @@
 
     .btn-save {
         padding: 8px 24px;
-        background: var(--color-text);
-        color: white;
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
         border: none;
         border-radius: var(--radius-xs);
         cursor: pointer;
@@ -909,7 +909,7 @@
     }
 
     .btn-save:hover {
-        background: var(--color-text);
+        background: var(--color-accent-hover);
     }
 
     .empty-hint {
@@ -942,14 +942,14 @@
 
     /* Modern UI overrides */
     :global(body) {
-        background: var(--gradient-app);
+        background: var(--color-canvas);
         color: var(--color-text);
         font-family: var(--font-ui);
     }
 
     .metadata-container {
         padding: 14px;
-        background: rgba(246, 250, 253, 0.72);
+        background: var(--color-canvas);
     }
 
     .tabs {
@@ -960,7 +960,6 @@
         border-radius: var(--radius-md);
         background: var(--color-surface-raised);
         box-shadow: var(--shadow-xs);
-        backdrop-filter: blur(14px);
     }
 
     .tab-btn {
@@ -978,7 +977,7 @@
 
     .tab-btn.active {
         background: var(--color-accent-soft);
-        border-color: rgba(22, 119, 184, 0.18);
+        border-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
         color: var(--color-accent-deep);
     }
 
@@ -1039,8 +1038,8 @@
 
     .add-btn,
     .btn-save {
-        background: var(--gradient-accent);
-        /* 渐变主色是亮色，文字用对比色；深色下 surface 是深灰会看不见 */
+        background: var(--color-accent);
+        /* 主色底上文字用对比色；深色下 surface 是深灰会看不见 */
         color: var(--color-accent-contrast);
         box-shadow: none;
     }
@@ -1051,11 +1050,7 @@
 
     .add-btn:hover,
     .btn-save:hover {
-        background: linear-gradient(
-            135deg,
-            var(--color-accent-deep),
-            var(--color-teal)
-        );
+        background: var(--color-accent-hover);
         transform: translateY(-1px);
     }
 
@@ -1112,11 +1107,7 @@
     }
 
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-border-strong);
         border-radius: 999px;
     }
 

@@ -5,11 +5,21 @@ import {
   mkdirSync,
   readFileSync,
   writeFileSync,
+  openSync,
+  closeSync,
+  fsyncSync,
+  renameSync,
+  unlinkSync,
+  statSync,
+  realpathSync,
 } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import {
+  fetchPublicHttp,
+  validatePublicHttpUrl,
+  readResponseBytes,
+} from "./public-http.mjs";
 
 const port = Number(process.env.PORT || 5233);
 const root = resolve(process.env.TEPUB_WEB_ROOT || "build");
@@ -45,17 +55,41 @@ mkdirSync(dataDir, { recursive: true });
 
 function loadDb() {
   try {
-    return JSON.parse(readFileSync(usersFile, "utf8"));
-  } catch {
-    return { users: {} };
+    const db = JSON.parse(readFileSync(usersFile, "utf8"));
+    if (
+      !db ||
+      !db.users ||
+      typeof db.users !== "object" ||
+      Array.isArray(db.users)
+    ) {
+      throw new Error("Invalid account database");
+    }
+    return db;
+  } catch (error) {
+    if (error.code === "ENOENT") return { users: {} };
+    error.status = 500;
+    throw error;
   }
 }
 
 function saveDb(db) {
-  writeFileSync(usersFile, JSON.stringify(db, null, 2));
+  const temp = `${usersFile}.${randomBytes(8).toString("hex")}.tmp`;
+  try {
+    const fd = openSync(temp, "wx", 0o600);
+    try {
+      writeFileSync(fd, JSON.stringify(db, null, 2));
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, usersFile);
+  } finally {
+    if (existsSync(temp)) unlinkSync(temp);
+  }
 }
 
 function json(res, status, body) {
+  if (res.destroyed || res.writableEnded) return;
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
 }
@@ -334,7 +368,7 @@ function buildAiImageRequestBodies(model, prompt, size, referenceDataUrl) {
 async function downloadAiImageUrl(url) {
   let current = await validatePublicHttpUrl(url, "生成图片地址");
   for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
-    const response = await fetch(current, {
+    const response = await fetchPublicHttp(current, {
       redirect: "manual",
       signal: AbortSignal.timeout(60_000),
       headers: { accept: "image/*,*/*;q=0.8", "user-agent": aiImageUserAgent },
@@ -350,7 +384,11 @@ async function downloadAiImageUrl(url) {
       );
       continue;
     }
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const bytes = await readResponseBytes(
+      response,
+      maxAiImageResponseBytes,
+      "图片响应",
+    );
     if (!response.ok) throw new Error(`下载生成图片返回 ${response.status}`);
     validateAiImageBytes(bytes, "生成图片");
     return bytes;
@@ -412,7 +450,7 @@ async function requestAiImageGeneration(request, body) {
     aiImageGenerationUrl(request.baseUrl),
     "生图接口地址",
   );
-  const response = await fetch(endpoint, {
+  const response = await fetchPublicHttp(endpoint, {
     method: "POST",
     signal: AbortSignal.timeout(300_000),
     headers: {
@@ -424,7 +462,11 @@ async function requestAiImageGeneration(request, body) {
     body: JSON.stringify(body),
   });
   const contentType = response.headers.get("content-type") || "";
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await readResponseBytes(
+    response,
+    maxAiImageResponseBytes,
+    "图片响应",
+  );
   if (bytes.length > maxAiImageResponseBytes) throw new Error("生图响应过大");
   if (!response.ok)
     throw new Error(
@@ -464,7 +506,7 @@ async function requestAiImageEdit(request, prompt, size, referenceBytes) {
     aiImageEditsUrl(request.baseUrl),
     "图片编辑接口地址",
   );
-  const response = await fetch(endpoint, {
+  const response = await fetchPublicHttp(endpoint, {
     method: "POST",
     signal: AbortSignal.timeout(300_000),
     headers: {
@@ -475,7 +517,11 @@ async function requestAiImageEdit(request, prompt, size, referenceBytes) {
     body: form,
   });
   const contentType = response.headers.get("content-type") || "";
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await readResponseBytes(
+    response,
+    maxAiImageResponseBytes,
+    "图片响应",
+  );
   if (bytes.length > maxAiImageResponseBytes)
     throw new Error("图片编辑响应过大");
   if (!response.ok)
@@ -625,93 +671,18 @@ function strictRasterMimeFromBytes(bytes) {
   return "";
 }
 
-function blockedIpv4(address) {
-  const parts = address.split(".").map(Number);
-  if (
-    parts.length !== 4 ||
-    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
-  )
-    return true;
-  const [a, b] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    a >= 224
-  );
-}
-
-function blockedIpAddress(address) {
-  const normalized = String(address || "")
-    .toLowerCase()
-    .replace(/^\[|\]$/g, "");
-  if (isIP(normalized) === 4) return blockedIpv4(normalized);
-  if (isIP(normalized) !== 6) return true;
-  if (normalized === "::" || normalized === "::1") return true;
-  if (/^(?:fc|fd)/.test(normalized) || /^fe[89ab]/.test(normalized))
-    return true;
-  const mapped = normalized.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1];
-  return mapped ? blockedIpv4(mapped) : false;
-}
-
-async function validatePublicHttpUrl(value, label = "地址") {
-  let parsed;
-  try {
-    parsed = new URL(String(value || "").trim());
-  } catch (error) {
-    throw new Error(`${label}无效：${error.message}`);
-  }
-  if (!["http:", "https:"].includes(parsed.protocol))
-    throw new Error(`${label}仅支持 HTTP 或 HTTPS`);
-  if (parsed.username || parsed.password)
-    throw new Error(`${label}不能包含用户名或密码`);
-  const host = parsed.hostname
-    .replace(/^\[|\]$/g, "")
-    .replace(/\.$/, "")
-    .toLowerCase();
-  if (
-    !host ||
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local")
-  ) {
-    throw new Error(`${label}不允许指向本机或局域网`);
-  }
-  const addresses = isIP(host)
-    ? [{ address: host }]
-    : await lookup(host, { all: true, verbatim: true });
-  if (
-    !addresses.length ||
-    addresses.some((item) => blockedIpAddress(item.address))
-  ) {
-    throw new Error(`${label}不允许指向本机、私有网络或链路本地地址`);
-  }
-  return parsed;
-}
-
 async function validateRemoteImageUrl(value) {
   return validatePublicHttpUrl(value, "图片地址");
 }
 
 async function readLimitedResponse(response) {
-  const declaredLength = Number(response.headers.get("content-length") || 0);
-  if (declaredLength > maxRemoteImageBytes)
-    throw new Error("图片超过 32 MB 限制");
-  if (!response.body) throw new Error("图片响应为空");
-  const chunks = [];
-  let total = 0;
-  for await (const chunk of response.body) {
-    total += chunk.length;
-    if (total > maxRemoteImageBytes) throw new Error("图片超过 32 MB 限制");
-    chunks.push(Buffer.from(chunk));
-  }
-  if (!total) throw new Error("图片响应为空");
-  return Buffer.concat(chunks, total);
+  const bytes = await readResponseBytes(
+    response,
+    maxRemoteImageBytes,
+    "图片响应",
+  );
+  if (!bytes.length) throw new Error("图片响应为空");
+  return bytes;
 }
 
 async function downloadRemoteImageCommand(payload) {
@@ -719,7 +690,7 @@ async function downloadRemoteImageCommand(payload) {
   for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
     current = await validateRemoteImageUrl(current.toString());
     const origin = `${current.protocol}//${current.host}/`;
-    const response = await fetch(current, {
+    const response = await fetchPublicHttp(current, {
       redirect: "manual",
       signal: AbortSignal.timeout(30_000),
       headers: {
@@ -772,7 +743,7 @@ async function runAiProofingCommand(payload) {
       1000,
   );
   try {
-    const response = await fetch(endpoint, {
+    const response = await fetchPublicHttp(endpoint, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -794,7 +765,9 @@ async function runAiProofingCommand(payload) {
       }),
       signal: controller.signal,
     });
-    const text = await response.text();
+    const text = (
+      await readResponseBytes(response, 8 * 1024 * 1024, "文字模型响应")
+    ).toString("utf8");
     let value;
     try {
       value = JSON.parse(text);
@@ -829,6 +802,7 @@ async function handleCommand(req, res, command, db) {
       return json(res, 401, { error: "请先登录后再使用该功能。" });
     }
     const body = await readBody(req, maxCommandBodyBytes);
+    if (!authUser(req, loadDb())) return json(res, 401, { error: "未登录。" });
     if (req.method === "POST" && command === "toolbox_generate_ai_image") {
       return json(res, 200, await generateAiImageCommand(body));
     }
@@ -848,14 +822,12 @@ async function handleCommand(req, res, command, db) {
 
 async function handleApi(req, res, url) {
   try {
-    const db = loadDb();
-
     if (url.pathname.startsWith("/api/commands/")) {
       return handleCommand(
         req,
         res,
         decodeURIComponent(url.pathname.slice("/api/commands/".length)),
-        db,
+        loadDb(),
       );
     }
 
@@ -863,6 +835,7 @@ async function handleApi(req, res, url) {
       if (!checkAuthRateLimit(req))
         return json(res, 429, { error: "尝试过于频繁，请稍后再试。" });
       const body = await readBody(req);
+      const db = loadDb();
       const username = normalizeUsername(body.username);
       const password = normalizePassword(body.password);
       const key = username.toLowerCase();
@@ -883,6 +856,7 @@ async function handleApi(req, res, url) {
       if (!checkAuthRateLimit(req))
         return json(res, 429, { error: "尝试过于频繁，请稍后再试。" });
       const body = await readBody(req);
+      const db = loadDb();
       const username = normalizeUsername(body.username);
       const password = normalizePassword(body.password);
       const user = db.users[username.toLowerCase()];
@@ -896,6 +870,7 @@ async function handleApi(req, res, url) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/auth/logout") {
+      const db = loadDb();
       const user = authUser(req, db);
       if (user) {
         const header = String(req.headers.authorization || "");
@@ -907,12 +882,17 @@ async function handleApi(req, res, url) {
     }
 
     if (url.pathname === "/api/settings") {
-      const user = authUser(req, db);
+      let db = loadDb();
+      let user = authUser(req, db);
       if (!user) return json(res, 401, { error: "未登录。" });
       if (req.method === "GET")
         return json(res, 200, { settings: user.settings || {} });
       if (req.method === "PUT") {
         const body = await readBody(req);
+        // Re-read and re-authenticate after the await; never persist a stale snapshot.
+        db = loadDb();
+        user = authUser(req, db);
+        if (!user) return json(res, 401, { error: "未登录。" });
         user.settings =
           body.settings && typeof body.settings === "object"
             ? body.settings
@@ -959,23 +939,45 @@ function serveStatic(req, res, url) {
   }
   const candidate = normalize(join(root, requestPath));
   const insideRoot = candidate === root || candidate.startsWith(root + sep);
-  const file =
-    insideRoot &&
-    existsSync(candidate) &&
-    !candidate.endsWith("/") &&
-    !candidate.endsWith(sep)
-      ? candidate
-      : join(root, "index.html");
-  const type =
-    contentTypes[extname(file).toLowerCase()] || "application/octet-stream";
-  res.writeHead(200, {
-    "content-type": type,
-    "x-content-type-options": "nosniff",
+  let file = join(root, "index.html");
+  try {
+    if (insideRoot && statSync(candidate).isFile()) {
+      const actual = realpathSync(candidate);
+      const actualRoot = realpathSync(root);
+      if (actual !== actualRoot && !actual.startsWith(actualRoot + sep)) {
+        res.writeHead(403);
+        res.end("Forbidden\n");
+        return;
+      }
+      file = candidate;
+    }
+  } catch (error) {
+    if (!["ENOENT", "ENOTDIR"].includes(error.code)) {
+      res.writeHead(404);
+      res.end("Not found\n");
+      return;
+    }
+  }
+  const stream = createReadStream(file);
+  stream.on("error", () => {
+    if (!res.headersSent) res.writeHead(404);
+    res.end();
   });
-  createReadStream(file).pipe(res);
+  res.on("close", () => stream.destroy());
+  stream.on("open", () => {
+    res.writeHead(200, {
+      "content-type":
+        contentTypes[extname(file).toLowerCase()] || "application/octet-stream",
+      "x-content-type-options": "nosniff",
+    });
+    if (req.method === "HEAD") {
+      stream.destroy();
+      res.end();
+    } else stream.pipe(res);
+  });
 }
 
-createServer((req, res) => {
+const server = createServer((req, res) => {
   try {
     const url = new URL(req.url || "/", "http://localhost");
     if (url.pathname === "/healthz") {
@@ -996,5 +998,5 @@ createServer((req, res) => {
     res.end("Internal server error\n");
   }
 }).listen(port, "0.0.0.0", () => {
-  console.log(`TEpub web server listening on ${port}`);
+  console.log(`TEpub web server listening on ${server.address().port}`);
 });

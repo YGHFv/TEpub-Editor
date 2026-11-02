@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::fs_utils::lock_epub_cache;
+use crate::fs_utils::{confined_path, lock_epub_cache};
 
 #[derive(Serialize, Clone, Copy)]
 struct MatchLocation {
@@ -117,7 +117,7 @@ pub async fn search_in_files(
         };
 
         for path in files {
-            let target_path = temp_path.join(path);
+            let target_path = confined_path(&temp_path, &path)?;
             if let Ok(content) = fs::read_to_string(target_path) {
                 if let Some(ref regex) = re {
                     count += regex.find_iter(&content).count();

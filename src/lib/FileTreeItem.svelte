@@ -290,13 +290,13 @@
 
     .file-node:hover {
         background: var(--color-hover);
-        border-color: rgba(22, 119, 184, 0.1);
+        border-color: var(--color-border);
         color: var(--color-text);
     }
 
     .file-node.selected {
         background: var(--color-accent-soft);
-        border-color: rgba(22, 119, 184, 0.18);
+        border-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
         color: var(--color-accent-deep);
         box-shadow: inset 3px 0 0 var(--color-accent);
     }

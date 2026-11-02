@@ -14,13 +14,14 @@
     interface TocNode {
         title: string;
         spineIdx: number; // -1 表示无对应 spine 项（仅作分组标题）
+        fragment?: string; // 指向章节内某个位置时的锚点
         children: TocNode[];
     }
 
     export let node: TocNode;
     export let currentChapterIdx: number;
     export let level: number = 0;
-    export let onSelect: (spineIdx: number) => void;
+    export let onSelect: (spineIdx: number, fragment?: string) => void;
 
     // 用户主动折叠了吗？默认不折叠（即默认全展开）
     let userCollapsed = false;
@@ -43,7 +44,7 @@
     }
 
     function handleClick() {
-        if (node.spineIdx >= 0) onSelect(node.spineIdx);
+        if (node.spineIdx >= 0) onSelect(node.spineIdx, node.fragment);
     }
 </script>
 
@@ -93,7 +94,7 @@
         line-height: 1.4;
     }
     .toc-row.current {
-        background: rgba(0, 0, 0, 0.06);
+        background: color-mix(in srgb, var(--rd-text) 8%, transparent);
     }
     .toc-toggle,
     .toc-toggle-spacer {
@@ -108,13 +109,13 @@
         padding: 0;
         border: 0;
         background: transparent;
-        color: var(--rd-text-soft, #888);
+        color: var(--rd-text-soft, var(--color-muted));
         cursor: pointer;
         font-size: 10px;
         border-radius: var(--radius-xs);
     }
     .toc-toggle:hover {
-        background: rgba(0, 0, 0, 0.06);
+        background: color-mix(in srgb, var(--rd-text) 8%, transparent);
         color: var(--rd-text, inherit);
     }
     .toc-label {
@@ -133,7 +134,7 @@
         border-radius: var(--radius-xs);
     }
     .toc-label:hover {
-        background: rgba(0, 0, 0, 0.04);
+        background: color-mix(in srgb, var(--rd-text) 6%, transparent);
     }
     .toc-row.current .toc-label {
         color: var(--rd-accent, inherit);

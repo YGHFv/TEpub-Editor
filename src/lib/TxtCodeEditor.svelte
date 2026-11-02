@@ -16,6 +16,7 @@
     } from "@codemirror/view";
     import { indentWithTab } from "@codemirror/commands";
     import { search } from "@codemirror/search";
+    import { tepubEditorColors } from "./codeHighlight";
 
     export let doc = "";
     export let highlightLineStarts: number[] = [];
@@ -87,6 +88,7 @@
             extensions: [
                 ...(cspNonce ? [EditorView.cspNonce.of(cspNonce)] : []),
                 basicSetup,
+                tepubEditorColors,
                 drawSelection(),
                 tocHighlightField,
                 EditorView.lineWrapping,
@@ -139,15 +141,14 @@
                     },
                     ".cm-selectionBackground": {
                         backgroundColor:
-                            "color-mix(in srgb, var(--color-accent) 30%, transparent) !important",
+                            "var(--color-selection-focused) !important",
                     },
                     "&.cm-focused .cm-selectionBackground": {
                         backgroundColor:
-                            "color-mix(in srgb, var(--color-accent) 42%, transparent) !important",
+                            "color-mix(in srgb, var(--color-accent) 38%, transparent) !important",
                     },
                     ".cm-selectionMatch": {
-                        backgroundColor:
-                            "color-mix(in srgb, var(--color-warning) 32%, transparent) !important",
+                        backgroundColor: "var(--color-match) !important",
                     },
                     ".cm-toc-title-line": {
                         backgroundColor:

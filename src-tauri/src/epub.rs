@@ -11,9 +11,9 @@ use zip::write::SimpleFileOptions;
 
 use crate::font::{build_font_subset_text, try_subset_font_bytes};
 use crate::fs_utils::{
-    build_processed_epub_path, clear_zip_encryption_flags, detect_image_ext, ensure_dir,
-    escape_xml, is_zip_archive_bytes, is_zip_archive_path, lock_epub_cache,
-    normalize_local_file_path, percent_decode, read_epub_bytes,
+    build_processed_epub_path, clear_zip_encryption_flags, confined_path, confined_relative_path,
+    detect_image_ext, ensure_dir, escape_xml, is_zip_archive_bytes, is_zip_archive_path,
+    lock_epub_cache, normalize_local_file_path, percent_decode, read_epub_bytes,
     rebuild_epub_with_sanitized_names_from_bytes,
     rebuild_epub_with_sanitized_names_from_bytes_with_progress, sanitize_filename_part, xor_bytes,
     EpubCache,
@@ -1774,6 +1774,17 @@ fn extract_epub_impl(
             let file = fs::File::open(&epub_path).map_err(|e| format!("无法打开 EPUB: {}", e))?;
             let mut archive =
                 zip::ZipArchive::new(file).map_err(|e| format!("无效的 EPUB 文件: {}", e))?;
+            // EPUB resources never need filesystem links. Reject them before extraction,
+            // including links that the asset protocol would otherwise follow later.
+            for index in 0..archive.len() {
+                if archive
+                    .by_index(index)
+                    .map_err(|e| e.to_string())?
+                    .is_symlink()
+                {
+                    return Err("EPUB 不能包含符号链接".to_string());
+                }
+            }
             archive
                 .extract(&temp_path_buf)
                 .map_err(|e| format!("解压失败: {}", e))?;
@@ -2018,7 +2029,7 @@ pub async fn load_epub_file_meta(
 
         let mut results = Vec::with_capacity(file_paths.len());
         for rel_path in file_paths {
-            let full_path = temp_path.join(&rel_path);
+            let full_path = confined_path(&temp_path, &rel_path)?;
             let lower = rel_path.to_ascii_lowercase();
             let mut title = None;
             let mut resolution = None;
@@ -2085,7 +2096,7 @@ pub async fn read_epub_file_content(
         .ok_or("EPUB 未加载或缓存失效".to_string())?;
 
         // 2. 从临时文件读取
-        let target_path = temp_path.join(&file_path);
+        let target_path = confined_path(&temp_path, &file_path)?;
         std::fs::read_to_string(target_path).map_err(|e| format!("读取文件失败: {}", e))
     })
     .await
@@ -2114,8 +2125,33 @@ pub async fn read_epub_file_binary(
         .ok_or("EPUB 未加载或缓存失效".to_string())?;
 
         // 2. 从临时文件读取
-        let target_path = temp_path.join(&file_path);
+        let target_path = confined_path(&temp_path, &file_path)?;
         std::fs::read(target_path).map_err(|e| format!("读取文件失败: {}", e))
+    })
+    .await
+    .map_err(|e| format!("任务失败: {}", e))?
+}
+
+/// 按原始字节返回书内文件。Vec<u8> 会被序列化成 JSON 数字数组，几十 MB 的字体要
+/// 卡上好几秒；这里走 ipc::Response，前端直接拿到 ArrayBuffer。
+#[tauri::command]
+pub async fn read_epub_raw_file(
+    epub_path: String,
+    file_path: String,
+) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_path = {
+            let cache_guard = lock_epub_cache()?;
+            cache_guard
+                .get(&epub_path)
+                .and_then(|cache| cache.temp_dir.as_ref())
+                .map(|temp| temp.path().to_path_buf())
+        }
+        .ok_or("EPUB 未加载或缓存失效".to_string())?;
+        let target = confined_path(&temp_path, &file_path)?;
+        std::fs::read(target)
+            .map(tauri::ipc::Response::new)
+            .map_err(|e| format!("读取文件失败: {}", e))
     })
     .await
     .map_err(|e| format!("任务失败: {}", e))?
@@ -2131,6 +2167,31 @@ pub async fn read_epub_files_batch(
     tauri::async_runtime::spawn_blocking(move || {
         use std::io::Read;
         use zip::ZipArchive;
+
+        let extraction = {
+            let guard = lock_epub_cache()?;
+            guard
+                .get(&epub_path)
+                .and_then(|cache| cache.temp_dir.as_ref())
+                .map(|temp| temp.path().to_path_buf())
+        };
+        for path in &file_paths {
+            confined_relative_path(path)?;
+        }
+        if let Some(root) = extraction {
+            let mut results = HashMap::new();
+            for path in file_paths {
+                let target = confined_path(&root, &path)?;
+                match fs::read_to_string(&target) {
+                    Ok(content) => {
+                        results.insert(path, content);
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(format!("读取 EPUB 文件失败: {}", error)),
+                }
+            }
+            return Ok(results);
+        }
 
         let mut results: HashMap<String, String> = HashMap::new();
         let mut to_read: Vec<String> = Vec::new();
@@ -2194,6 +2255,31 @@ pub async fn read_epub_binary_batch(
     tauri::async_runtime::spawn_blocking(move || {
         use std::io::Read;
         use zip::ZipArchive;
+
+        let extraction = {
+            let guard = lock_epub_cache()?;
+            guard
+                .get(&epub_path)
+                .and_then(|cache| cache.temp_dir.as_ref())
+                .map(|temp| temp.path().to_path_buf())
+        };
+        for path in &file_paths {
+            confined_relative_path(path)?;
+        }
+        if let Some(root) = extraction {
+            let mut results = HashMap::new();
+            for path in file_paths {
+                let target = confined_path(&root, &path)?;
+                match fs::read(&target) {
+                    Ok(content) => {
+                        results.insert(path, content);
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(format!("读取 EPUB 文件失败: {}", error)),
+                }
+            }
+            return Ok(results);
+        }
 
         let mut results: HashMap<String, Vec<u8>> = HashMap::new();
         let mut to_read: Vec<String> = Vec::new();
@@ -2274,13 +2360,14 @@ pub async fn save_epub_file_content(
         .ok_or_else(|| "EPUB 未加载或缓存失效".to_string())?;
 
         // 2. 写入临时文件
-        let target_path = temp_path.join(&file_path);
+        let target_path = confined_path(&temp_path, &file_path)?;
         std::fs::write(target_path, &content).map_err(|e| format!("写入文件失败: {}", e))?;
 
         // 3. 更新缓存 (Text Cache)
         {
             let mut cache_guard = lock_epub_cache()?;
             if let Some(cache) = cache_guard.get_mut(&epub_path) {
+                cache.binary_cache.remove(&file_path);
                 cache.text_cache.insert(file_path, content);
             }
         }
@@ -2314,17 +2401,18 @@ pub async fn save_epub_file_binary(
         .ok_or_else(|| "EPUB 未加载或缓存失效".to_string())?;
 
         // 2. 写入二进制文件
-        let target_path = temp_path.join(&file_path);
+        let target_path = confined_path(&temp_path, &file_path)?;
         if let Some(parent) = target_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("无法创建目录: {}", e))?;
         }
-        std::fs::write(target_path, content).map_err(|e| format!("写入文件失败: {}", e))?;
+        std::fs::write(target_path, &content).map_err(|e| format!("写入文件失败: {}", e))?;
 
         // 3. 更新二进制缓存 (Binary Cache)
         {
             let mut cache_guard = lock_epub_cache()?;
             if let Some(cache) = cache_guard.get_mut(&epub_path) {
-                cache.binary_cache.insert(file_path, Default::default());
+                cache.text_cache.remove(&file_path);
+                cache.binary_cache.insert(file_path, content);
             }
         }
 
@@ -2355,9 +2443,13 @@ pub async fn save_epub_files_batch(
         }
         .ok_or_else(|| "EPUB 未加载或缓存失效".to_string())?;
 
+        for file_path in files.keys() {
+            confined_path(&temp_path, file_path)?;
+        }
+
         // 2. Iterate and Write
         for (file_path, content) in files {
-            let target_path = temp_path.join(&file_path);
+            let target_path = confined_path(&temp_path, &file_path)?;
             if let Some(parent) = target_path.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| format!("无法创建目录: {}", e))?;
             }
@@ -2509,17 +2601,31 @@ pub async fn add_epub_file_binary(
         .ok_or("EPUB 未加载或缓存失效".to_string())?;
 
         // 2. 写入文件
-        let target_path = temp_path.join(&file_path);
+        let target_path = confined_path(&temp_path, &file_path)?;
         // 确保父目录存在
         if let Some(parent) = target_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {}", e))?;
         }
-        std::fs::write(target_path, content).map_err(|e| format!("写入文件失败: {}", e))?;
+        std::fs::write(target_path, &content).map_err(|e| format!("写入文件失败: {}", e))?;
 
         Ok(())
     })
     .await
     .map_err(|e| format!("任务失败: {}", e))?
+}
+
+fn invalidate_epub_paths(epub_path: &str, paths: &[&str]) -> Result<(), String> {
+    let mut guard = lock_epub_cache()?;
+    if let Some(cache) = guard.get_mut(epub_path) {
+        let keep = |key: &String| {
+            !paths
+                .iter()
+                .any(|path| key == path || key.starts_with(&format!("{}/", path)))
+        };
+        cache.text_cache.retain(|key, _| keep(key));
+        cache.binary_cache.retain(|key, _| keep(key));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -2540,7 +2646,7 @@ pub async fn delete_epub_file(epub_path: String, file_path: String) -> Result<()
     .ok_or("EPUB 未加载或缓存失效".to_string())?;
 
     // 2. 删除文件
-    let target_path = temp_path.join(&file_path);
+    let target_path = confined_path(&temp_path, &file_path)?;
     if target_path.exists() {
         if target_path.is_dir() {
             std::fs::remove_dir_all(target_path).map_err(|e| format!("删除目录失败: {}", e))?;
@@ -2549,6 +2655,7 @@ pub async fn delete_epub_file(epub_path: String, file_path: String) -> Result<()
         }
     }
 
+    invalidate_epub_paths(&epub_path, &[&file_path])?;
     Ok(())
 }
 
@@ -2574,8 +2681,8 @@ pub async fn rename_epub_file(
     .ok_or("EPUB 未加载或缓存失效".to_string())?;
 
     // 2. 重命名
-    let old_target = temp_path.join(&old_path);
-    let new_target = temp_path.join(&new_path);
+    let old_target = confined_path(&temp_path, &old_path)?;
+    let new_target = confined_path(&temp_path, &new_path)?;
 
     // 确保新路径的父目录存在
     if let Some(parent) = new_target.parent() {
@@ -2584,12 +2691,111 @@ pub async fn rename_epub_file(
 
     std::fs::rename(old_target, new_target).map_err(|e| format!("重命名失败: {}", e))?;
 
+    invalidate_epub_paths(&epub_path, &[&old_path, &new_path])?;
     Ok(())
 }
 
 #[cfg(test)]
 mod multi_book_tests {
     use super::*;
+
+    #[test]
+    fn edits_are_authoritative_and_unsafe_paths_never_modify_outside_files() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source.epub");
+        let key = source.to_string_lossy().into_owned();
+        let temp = tempfile::tempdir_in(root.path()).unwrap();
+        fs::write(temp.path().join("chapter.xhtml"), "original").unwrap();
+        fs::write(temp.path().join("cover.png"), b"original image").unwrap();
+        let sentinel = root.path().join("outside.txt");
+        fs::write(&sentinel, "untouched").unwrap();
+        let mut archive = zip::ZipWriter::new(fs::File::create(&source).unwrap());
+        for (name, bytes) in [
+            ("chapter.xhtml", &b"original"[..]),
+            ("cover.png", &b"original image"[..]),
+        ] {
+            archive
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            archive.write_all(bytes).unwrap();
+        }
+        archive.finish().unwrap();
+        let mut cache = EpubCache::new();
+        cache.temp_dir = Some(temp);
+        lock_epub_cache().unwrap().insert(key.clone(), cache);
+        tauri::async_runtime::block_on(async {
+            let mut batch = HashMap::new();
+            batch.insert("chapter.xhtml".to_string(), b"batch edit".to_vec());
+            save_epub_files_batch(key.clone(), batch).await.unwrap();
+            assert_eq!(
+                read_epub_files_batch(key.clone(), vec!["chapter.xhtml".into()])
+                    .await
+                    .unwrap()["chapter.xhtml"],
+                "batch edit"
+            );
+            save_epub_file_binary(key.clone(), "cover.png".into(), b"edited image".to_vec())
+                .await
+                .unwrap();
+            assert_eq!(
+                read_epub_binary_batch(key.clone(), vec!["cover.png".into()])
+                    .await
+                    .unwrap()["cover.png"],
+                b"edited image"
+            );
+            rename_epub_file(
+                key.clone(),
+                "chapter.xhtml".into(),
+                "new/chapter.xhtml".into(),
+            )
+            .await
+            .unwrap();
+            assert!(
+                read_epub_files_batch(key.clone(), vec!["chapter.xhtml".into()])
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            assert_eq!(
+                read_epub_files_batch(key.clone(), vec!["new/chapter.xhtml".into()])
+                    .await
+                    .unwrap()["new/chapter.xhtml"],
+                "batch edit"
+            );
+            delete_epub_file(key.clone(), "new/chapter.xhtml".into())
+                .await
+                .unwrap();
+            assert!(
+                read_epub_files_batch(key.clone(), vec!["new/chapter.xhtml".into()])
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            for path in [
+                "../outside.txt".to_string(),
+                sentinel.to_string_lossy().into_owned(),
+            ] {
+                assert!(read_epub_file_content(key.clone(), path.clone())
+                    .await
+                    .is_err());
+                assert!(
+                    save_epub_file_content(key.clone(), path.clone(), "bad".into())
+                        .await
+                        .is_err()
+                );
+                assert!(delete_epub_file(key.clone(), path).await.is_err());
+            }
+            let mut batch = HashMap::new();
+            batch.insert("safe.txt".to_string(), b"valid".to_vec());
+            batch.insert("../outside.txt".to_string(), b"bad".to_vec());
+            assert!(save_epub_files_batch(key.clone(), batch).await.is_err());
+            assert!(read_epub_files_batch(key.clone(), vec!["safe.txt".into()])
+                .await
+                .unwrap()
+                .is_empty());
+        });
+        assert_eq!(fs::read_to_string(sentinel).unwrap(), "untouched");
+        lock_epub_cache().unwrap().remove(&key);
+    }
 
     #[test]
     fn different_books_keep_independent_extractions_and_can_both_be_saved() {
@@ -2857,7 +3063,11 @@ fn try_read_zip_entry(archive: &mut zip::ZipArchive<fs::File>, name: &str) -> Op
     }
     // 大小写不敏感扫描
     let target = decoded.to_lowercase();
-    let all_names: Vec<String> = archive.file_names().map(|s| s.to_string()).collect();
+    let all_names: Vec<String> = archive
+        .file_names()
+        .filter_map(Result::ok)
+        .map(|s| s.into_owned())
+        .collect();
     for n in all_names {
         if n.to_lowercase() == target {
             if let Some(b) = try_one(archive, &n) {
@@ -3017,7 +3227,7 @@ pub(crate) fn parse_epub_metadata(epub_path: &Path) -> Result<EpubParsedMeta, St
 }
 
 pub(crate) fn read_opf_from_dir(root: &Path) -> Result<(String, String), String> {
-    let container_path = root.join("META-INF").join("container.xml");
+    let container_path = confined_path(root, "META-INF/container.xml")?;
     let container_xml = fs::read_to_string(&container_path)
         .map_err(|e| format!("读取 container.xml 失败: {}", e))?;
     let opf_re = Regex::new(r#"full-path="([^"]+)""#).map_err(|e| e.to_string())?;
@@ -3026,7 +3236,7 @@ pub(crate) fn read_opf_from_dir(root: &Path) -> Result<(String, String), String>
         _ => None,
     }
     .ok_or_else(|| "container.xml 缺少 full-path".to_string())?;
-    let opf_xml = fs::read_to_string(root.join(&opf_path))
+    let opf_xml = fs::read_to_string(confined_path(root, &opf_path)?)
         .map_err(|e| format!("读取 OPF 文件失败 {}: {}", opf_path, e))?;
     Ok((opf_path, opf_xml))
 }
@@ -3120,9 +3330,7 @@ pub(crate) fn parse_epub_metadata_live(epub_path: &Path) -> Result<EpubParsedMet
                 format!("{}/{}", opf_dir, href)
             };
             let normalized = normalize_zip_path(&cover_full);
-            let disk_path = normalized
-                .split('/')
-                .fold(root.clone(), |acc, part| acc.join(part));
+            let disk_path = confined_path(&root, &normalized)?;
             if let Ok(buf) = fs::read(&disk_path) {
                 cover_ext = match ext_from_path(&normalized) {
                     "jpg" => detect_image_ext(&buf).to_string(),
@@ -3393,7 +3601,7 @@ pub(crate) fn rewrite_epub(epub_path: &Path, changes: &EpubRewrite) -> Result<()
         if !zf.is_file() {
             continue;
         }
-        let name = zf.name().to_string();
+        let name = zf.name().map_err(|e| e.to_string())?.into_owned();
         let opts = if name == "mimetype" {
             opts_stored
         } else {

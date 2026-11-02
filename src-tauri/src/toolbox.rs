@@ -98,7 +98,7 @@ fn find_opf_path_in_epub_bytes(bytes: &[u8]) -> Result<String, String> {
         let file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        let name = file.name().replace('\\', "/");
+        let name = file.name().map_err(|e| e.to_string())?.replace('\\', "/");
         if name.to_ascii_lowercase().ends_with(".opf") {
             return Ok(name);
         }
@@ -400,7 +400,7 @@ fn write_epub_with_path_map_and_manifest_additions(
         let mut file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        let old_name = file.name().replace('\\', "/");
+        let old_name = file.name().map_err(|e| e.to_string())?.replace('\\', "/");
         let new_name = path_map
             .get(&old_name)
             .cloned()
@@ -466,7 +466,7 @@ fn toolbox_file_encrypt_impl(source: &Path) -> Result<ToolboxEpubToolResult, Str
         let file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        entry_names.push(file.name().replace('\\', "/"));
+        entry_names.push(file.name().map_err(|e| e.to_string())?.replace('\\', "/"));
     }
 
     let mut manifest_by_abs: HashMap<String, ToolboxManifestItem> = HashMap::new();
@@ -762,7 +762,7 @@ fn toolbox_epub_reformat_impl(source: &Path) -> Result<ToolboxEpubToolResult, St
         let file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        let old_name = file.name().replace('\\', "/");
+        let old_name = file.name().map_err(|e| e.to_string())?.replace('\\', "/");
         entry_names.push(old_name.clone());
         let is_dir = old_name.ends_with('/');
         let mut target = if is_dir {
@@ -966,7 +966,7 @@ fn write_epub_with_image_conversions(
         let mut file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        let old_name = file.name().replace('\\', "/");
+        let old_name = file.name().map_err(|e| e.to_string())?.replace('\\', "/");
         let options = SimpleFileOptions::default().compression_method(file.compression());
 
         if let Some(converted) = conversions.get(&old_name) {
@@ -1033,7 +1033,7 @@ fn toolbox_image_convert_impl(
         let file = archive
             .by_index(i)
             .map_err(|e| format!("读取 ZIP 条目失败: {}", e))?;
-        entry_names.push(file.name().replace('\\', "/"));
+        entry_names.push(file.name().map_err(|e| e.to_string())?.replace('\\', "/"));
     }
 
     let mut used: HashSet<String> = entry_names
@@ -3866,7 +3866,7 @@ pub fn toolbox_epub_diagnose(epub_path: String) -> Result<ToolboxEpubDiagnosticR
         let file = archive
             .by_index(i)
             .map_err(|e| format!("Read ZIP entry failed: {}", e))?;
-        entry_names.push(file.name().replace('\\', "/"));
+        entry_names.push(file.name().map_err(|e| e.to_string())?.replace('\\', "/"));
     }
 
     let entry_set: HashSet<String> = entry_names.iter().cloned().collect();
@@ -4252,6 +4252,7 @@ mod toolbox_tests {
                     .by_index(i)
                     .map_err(|e| e.to_string())?
                     .name()
+                    .map_err(|e| e.to_string())?
                     .replace('\\', "/"),
             );
         }

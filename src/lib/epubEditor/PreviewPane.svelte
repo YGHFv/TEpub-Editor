@@ -14,7 +14,16 @@
         type RevealMode,
     } from "./previewSync";
     import { measureEpubContentHeight } from "./contentHeight";
-    import { applyPaperTheme } from "$lib/epubPaperTheme";
+    import {
+        sanitizeEpubMarkup,
+        safeEpubPreview,
+        upsertBookStyle,
+    } from "./safeContent";
+    import {
+        applyPaperTheme,
+        paperBackground,
+        paperTextColor,
+    } from "$lib/epubPaperTheme";
 
     let {
         content,
@@ -43,6 +52,16 @@
 
     let previewIframe: HTMLIFrameElement | null = $state(null);
     let previewFrameHeight = $state(0);
+    let safeContent = $derived.by(() => {
+        if (!content) return "";
+        const nonceElement = document.querySelector(
+            "style[nonce], script[nonce]",
+        ) as HTMLElement | null;
+        return safeEpubPreview(
+            content,
+            nonceElement?.nonce || nonceElement?.getAttribute("nonce") || "",
+        );
+    });
 
     /** 暴露预览 iframe 的 window，供需要直接操作预览文档的调用方使用 */
     export function getContentWindow(): Window | null {
@@ -158,11 +177,11 @@
     `;
 
     function installPreviewChrome(innerDoc: Document) {
-        if (innerDoc.getElementById("tepub-preview-chrome")) return;
-        const style = innerDoc.createElement("style");
-        style.id = "tepub-preview-chrome";
-        style.textContent = PREVIEW_CHROME_STYLE;
-        (innerDoc.head ?? innerDoc.documentElement).appendChild(style);
+        upsertBookStyle(
+            innerDoc,
+            "tepub-preview-chrome",
+            PREVIEW_CHROME_STYLE,
+        );
     }
 
     function bindFootnotePopups(iframeDoc: Document) {
@@ -190,9 +209,13 @@
                 if (!isNoteref) return;
                 const href = trigger.getAttribute("href") || "";
                 if (!href.startsWith("#")) return;
-                const note = iframeDoc.getElementById(
-                    decodeURIComponent(href.slice(1)),
-                );
+                let noteId;
+                try {
+                    noteId = decodeURIComponent(href.slice(1));
+                } catch {
+                    return;
+                }
+                const note = iframeDoc.getElementById(noteId);
                 if (!note) return;
                 event.preventDefault();
                 event.stopPropagation();
@@ -203,9 +226,15 @@
                     "position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box";
                 const popup = iframeDoc.createElement("div");
                 popup.className = "footnote-popup";
-                popup.innerHTML = note.innerHTML;
+                popup.innerHTML = sanitizeEpubMarkup(note.innerHTML);
+                // 弹层画在书页文档里，深色书页会把正文刷成浅色字，
+                // 底色和字色都要跟书页主题走，否则就是白底浅字
                 popup.style.cssText =
-                    "position:relative;width:min(90vw,720px);max-height:88vh;overflow:auto;background:#fff;padding:16px;box-sizing:border-box;border-radius:8px";
+                    "position:relative;width:min(90vw,720px);max-height:88vh;overflow:auto;background:" +
+                    paperBackground(darkPaper) +
+                    ";color:" +
+                    paperTextColor(darkPaper) +
+                    ";padding:16px;box-sizing:border-box;border-radius:8px";
                 backdrop.appendChild(popup);
                 backdrop.addEventListener("click", (closeEvent) => {
                     if (closeEvent.target === backdrop) backdrop.remove();
@@ -306,8 +335,8 @@
             <iframe
                 bind:this={previewIframe}
                 title="preview"
-                srcdoc={content}
-                sandbox="allow-same-origin allow-scripts"
+                srcdoc={safeContent}
+                sandbox="allow-same-origin"
                 style:height={previewFrameHeight
                     ? `${previewFrameHeight}px`
                     : null}
@@ -465,7 +494,7 @@
     :root[data-theme="dark"] .preview-container.dark-paper,
     :root[data-theme="dark"] .preview-container.dark-paper .mobile-frame,
     :root[data-theme="dark"] .preview-container.dark-paper iframe {
-        background: var(--color-canvas, #191e26) !important;
+        background: var(--color-canvas) !important;
     }
 
     .placeholder {
@@ -502,11 +531,7 @@
     /* 预览槽的底色走 token：写死浅色时深色主题下会在书页两侧
        露出一圈发白的板，看起来像没切主题 */
     .preview-container {
-        background: linear-gradient(
-            180deg,
-            var(--color-surface-soft),
-            var(--color-hover)
-        );
+        background: var(--color-surface-soft);
         padding: 10px;
         box-sizing: border-box;
     }
@@ -528,19 +553,19 @@
 
     .preview-error {
         background: var(--color-warning-soft);
-        border-color: rgba(233, 155, 47, 0.38);
+        border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
         border-radius: var(--radius-md);
         box-shadow: var(--shadow-sm);
     }
 
     .preview-error .error-header {
-        background: rgba(233, 155, 47, 0.18);
-        color: var(--color-warning);
+        background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+        color: var(--color-warning-deep);
         border-radius: var(--radius-md) var(--radius-md) 0 0;
     }
 
     .preview-error .error-content {
-        color: var(--color-warning);
+        color: var(--color-warning-deep);
         font-family: var(--font-code);
     }
 
@@ -549,11 +574,7 @@
     }
 
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-border-strong);
         border-radius: 999px;
     }
 </style>

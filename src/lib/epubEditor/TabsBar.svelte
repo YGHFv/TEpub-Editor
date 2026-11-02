@@ -163,7 +163,6 @@
     .tabs-bar {
         background: var(--color-surface-raised);
         border-bottom: 1px solid var(--color-border);
-        backdrop-filter: blur(18px) saturate(1.12);
     }
 
     .tabs-bar {
@@ -196,7 +195,6 @@
         background: var(--color-surface);
         border-color: var(--color-border);
         border-bottom: 2px solid var(--color-accent);
-        box-shadow: 0 -8px 18px rgba(23, 36, 52, 0.05);
     }
 
     .tab-name {

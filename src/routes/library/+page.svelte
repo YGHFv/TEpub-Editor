@@ -3067,7 +3067,7 @@
                     </p>
                     {#if renamePrompt.error}
                         <p
-                            style="margin: 8px 0 0; color: #c62828; font-size: 13px;"
+                            style="margin: 8px 0 0; color: var(--color-danger); font-size: 13px;"
                         >
                             {renamePrompt.error}
                         </p>
@@ -3641,8 +3641,8 @@
     }
 
     .tb-btn.primary {
-        background: var(--gradient-accent);
-        /* 用对比色而非 surface：深色下 surface 是深灰，字会糊在渐变底上 */
+        background: var(--color-accent);
+        /* 用对比色而非 surface：深色下 surface 是深灰，字会糊在强调色底上 */
         color: var(--color-accent-contrast);
         border: none;
         font-weight: 700;
@@ -3878,12 +3878,11 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(0, 0, 0, 0.35);
+        background: var(--color-overlay);
         display: flex;
         align-items: center;
         justify-content: center;
         z-index: 1002;
-        backdrop-filter: blur(6px);
         /* entrance via global tepub-fade-in */
     }
 
@@ -3927,11 +3926,7 @@
         justify-content: space-between;
         padding: 16px 22px;
         border-bottom: 1px solid var(--color-border);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            rgba(248, 250, 252, 0.96)
-        );
+        background: var(--color-surface);
     }
 
     .settings-panel h3 {
@@ -4291,7 +4286,8 @@
     }
 
     .tag-chip-remove:hover {
-        background: rgba(0, 0, 0, 0.15);
+        /* 跟着 chip 文字色走：浅 chip 与实心 tier chip、深浅主题下都有反馈 */
+        background: color-mix(in srgb, currentColor 16%, transparent);
         opacity: 1;
     }
 
@@ -4400,8 +4396,8 @@
     }
 
     .tier-opt.active {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+        background: var(--color-accent-soft);
+        color: var(--color-accent-deep);
         border-color: var(--color-accent);
     }
 
@@ -4557,7 +4553,7 @@
     .saving-overlay {
         position: absolute;
         inset: 0;
-        background: rgba(0, 0, 0, 0.35);
+        background: var(--color-overlay);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -4816,7 +4812,7 @@
     }
 
     .danger-row {
-        color: var(--color-danger, #b42318);
+        color: var(--color-danger);
     }
 
     .mobile-directory-picker {

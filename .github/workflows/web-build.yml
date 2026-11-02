@@ -33,6 +33,9 @@ jobs:
       - name: run frontend tests
         run: pnpm test
 
+      - name: Run Web API security regression tests
+        run: pnpm test:server
+
       - name: build web frontend
         run: pnpm build:web
 

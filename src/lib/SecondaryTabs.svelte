@@ -231,10 +231,12 @@
         height: 40px;
         padding: 0 0 0 12px;
         box-sizing: border-box;
-        border-bottom: 1px solid var(--color-border);
+        /* 分隔线也按前景色叠：阅读器暗夜主题配浅色应用时，固定的 --color-border 是亮线 */
+        border-bottom: 1px solid
+            color-mix(in srgb, var(--titlebar-fg) 12%, transparent);
         /* 跟随当前页面的底色，见 app.css 里 .app-frame 上的 --titlebar-bg。
-           不能写死 --color-surface：页面是 canvas(#eef4f8)，标题行是
-           surface(#fff)，浅色下那条分界线肉眼可见 */
+           不能写死 --color-surface：页面是 canvas，标题行是
+           surface（白），浅色下那条分界线肉眼可见 */
         background: var(--titlebar-bg, var(--color-canvas));
         /* 页面多为 fixed 满屏布局，标题行要压在上面 */
         position: relative;
@@ -313,16 +315,18 @@
     }
 
     /* hover / active 都不能用固定的 --color-hover / --color-accent-soft：
-       标题行底色现在跟着页面走，而 --color-hover(#eef6fb) 与 canvas
-       (#eef4f8) 只差几个色阶，浅色主题下 hover 等于没反馈（实测对比度 1.01）。
+       标题行底色现在跟着页面走，而 --color-hover 与 canvas
+       只差几个色阶，浅色主题下 hover 等于没反馈（实测对比度 1.01）。
        改成「在当前底色上叠一层文字色」—— 底色是什么都能看清。 */
     .title-tab:hover {
         background: color-mix(in srgb, var(--titlebar-fg) 8%, transparent);
     }
 
     .title-tab.active {
-        border-color: var(--color-accent);
-        background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+        /* 当前标签：比 hover 深一档的中性叠色 + 最深的前景字。不用强调色：标题行底色
+           跟着阅读器主题走（护眼绿、米黄……），任何固定色相都可能和它打架。 */
+        border-color: transparent;
+        background: color-mix(in srgb, var(--titlebar-fg) 12%, transparent);
     }
 
     .title-tab-main {
@@ -342,7 +346,12 @@
     }
 
     .title-tab.active .title-tab-main {
-        color: var(--titlebar-accent);
+        color: var(--titlebar-fg);
+    }
+
+    /* 叠色后 muted 不够 4.5:1；排除 hover，保留下面关闭按钮的危险色反馈 */
+    .title-tab.active .title-tab-close:not(:hover) {
+        color: var(--titlebar-fg-soft);
     }
 
     .title-tab-close {
@@ -400,7 +409,7 @@
 
     .window-btn.close:hover {
         background: var(--color-danger);
-        color: #fff;
+        color: var(--color-accent-contrast);
     }
 
     /* 浏览器里没有窗口边框：退化成页面顶部的标签条 */

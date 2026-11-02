@@ -167,7 +167,7 @@
         width: 16px;
         height: 16px;
         min-height: 0;
-        accent-color: var(--color-teal);
+        accent-color: var(--color-accent);
     }
 
     .ai-settings-form .ai-toggle-row small {

@@ -32,6 +32,7 @@
     import FileTreePanel from "$lib/epubEditor/FileTreePanel.svelte";
     import TabsBar from "$lib/epubEditor/TabsBar.svelte";
     import FindReplacePanel from "$lib/epubEditor/FindReplacePanel.svelte";
+    import { safeEpubDocument } from "$lib/epubEditor/safeContent";
     import PreviewPane from "$lib/epubEditor/PreviewPane.svelte";
     import FontPreviewPanel from "$lib/epubEditor/FontPreviewPanel.svelte";
     import Toast from "$lib/Toast.svelte";
@@ -1900,14 +1901,6 @@
         }
     }
 
-    function applyPreviewCspNonce(doc: Document) {
-        const nonce = getTauriCspNonce();
-        if (!nonce) return;
-        doc.querySelectorAll("style, script").forEach((element) => {
-            applyCspNonce(element, nonce);
-        });
-    }
-
     function resolvePath(basePath: string, relativePath: string): string {
         const stack = basePath.split("/");
         stack.pop();
@@ -1930,8 +1923,7 @@
         generation: number,
         skipAssets: boolean = false,
     ): Promise<string> {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, "text/html");
+        const doc = safeEpubDocument(html);
 
         const links = Array.from(
             doc.querySelectorAll('link[rel="stylesheet"]'),
@@ -2172,51 +2164,6 @@
             "}",
         ].join("\n");
         doc.head.appendChild(globalStyle);
-
-        const syncScriptCode = `
-document.addEventListener("click", function (event) {
-    var clicked = event.target;
-    var trigger = clicked && clicked.closest ? clicked.closest("a") : null;
-    if (!trigger) return;
-    if (trigger.classList.contains("duokan-footnote-back")) {
-      event.preventDefault();
-      event.stopPropagation();
-      var activeBackdrop = trigger.closest(".footnote-popup-backdrop");
-      if (activeBackdrop) activeBackdrop.remove();
-      return;
-    }
-    var epubType = trigger.getAttribute("epub:type") || "";
-    var isNoteref = trigger.getAttribute("role") === "doc-noteref"
-      || trigger.classList.contains("duokan-footnote")
-      || epubType.split(/\\s+/).indexOf("noteref") !== -1;
-    if (!isNoteref) return;
-    var href = trigger.getAttribute("href") || "";
-    if (href.charAt(0) !== "#") return;
-    var note = document.getElementById(decodeURIComponent(href.slice(1)));
-    if (!note) return;
-    event.preventDefault();
-    event.stopPropagation();
-    var existing = document.querySelector(".footnote-popup-backdrop");
-    if (existing) existing.remove();
-    var backdrop = document.createElement("div");
-    backdrop.className = "footnote-popup-backdrop";
-    backdrop.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box";
-    var popup = document.createElement("div");
-    popup.className = "footnote-popup";
-    popup.innerHTML = note.innerHTML;
-    popup.style.cssText = "position:relative;width:min(90vw,720px);max-height:88vh;overflow:auto;background:#fff;padding:16px;box-sizing:border-box;border-radius:8px";
-    backdrop.appendChild(popup);
-    backdrop.addEventListener("click", function (closeEvent) {
-        if (closeEvent.target === backdrop) backdrop.remove();
-    });
-    document.body.appendChild(backdrop);
-}, true);`;
-        const syncScript = doc.createElement("script");
-        applyCspNonce(syncScript);
-        syncScript.textContent = syncScriptCode;
-        doc.head.appendChild(syncScript);
-
-        applyPreviewCspNonce(doc);
 
         return doc.documentElement.outerHTML;
     }
@@ -4325,7 +4272,7 @@ document.addEventListener("click", function (event) {
             <div class="prompt-title">{confirmTitle}</div>
             <div
                 class="prompt-message"
-                style="margin-bottom: 20px; color: #ccc;"
+                style="margin-bottom: 20px;"
             >
                 {confirmMessage}
             </div>
@@ -4623,7 +4570,7 @@ document.addEventListener("click", function (event) {
         left: 0;
         width: 100%;
         height: 100%;
-        background: rgba(0, 0, 0, 0.5);
+        background: var(--color-overlay);
         display: flex;
         justify-content: center;
         align-items: center;
@@ -4631,10 +4578,10 @@ document.addEventListener("click", function (event) {
     }
 
     .dialog {
-        background: white;
+        background: var(--color-surface);
         padding: 20px;
         border-radius: var(--radius-sm);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        box-shadow: var(--shadow-md);
         min-width: 300px;
     }
 
@@ -4742,7 +4689,7 @@ document.addEventListener("click", function (event) {
     }
 
     .code-block :global(.line-number) {
-        color: #858585;
+        color: var(--color-muted);
         text-align: right;
         padding-right: 12px;
         user-select: none;
@@ -4778,38 +4725,38 @@ document.addEventListener("click", function (event) {
     }
 
     .code-block :global(.tag) {
-        color: #0000ff;
+        color: var(--syntax-tag);
         font-weight: 600;
     }
 
     .code-block :global(.attr) {
-        color: #ff0000;
+        color: var(--syntax-attr);
     }
 
     .code-block :global(.string) {
-        color: var(--color-accent-deep);
+        color: var(--syntax-string);
     }
 
     .code-block :global(.comment) {
-        color: #008000;
+        color: var(--syntax-comment);
         font-style: italic;
     }
 
     .code-block :global(.property) {
-        color: #ff0000;
+        color: var(--syntax-attr);
     }
 
     .code-block :global(.value) {
-        color: var(--color-accent-deep);
+        color: var(--syntax-string);
     }
 
     .code-block :global(.selector) {
-        color: #800000;
+        color: var(--syntax-tag);
         font-weight: 600;
     }
 
     .code-block :global(.keyword) {
-        color: #af00db;
+        color: var(--syntax-keyword);
     }
 
     .editor-content pre {
@@ -4988,7 +4935,7 @@ document.addEventListener("click", function (event) {
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(0, 0, 0, 0.5);
+        background: var(--color-overlay);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -4996,7 +4943,7 @@ document.addEventListener("click", function (event) {
     }
 
     .prompt-dialog {
-        background: white;
+        background: var(--color-surface);
         border-radius: var(--radius-md);
         padding: 24px;
         min-width: 320px;
@@ -5023,7 +4970,7 @@ document.addEventListener("click", function (event) {
     .prompt-input:focus {
         outline: none;
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.2);
+        box-shadow: var(--focus-ring);
     }
 
     .prompt-buttons {
@@ -5060,26 +5007,35 @@ document.addEventListener("click", function (event) {
         color: var(--color-accent-contrast);
     }
 
-    .prompt-btn.confirm:hover {
-        background: #3a80c9;
+    .btn.primary:hover:not(:disabled),
+    .prompt-btn.confirm:hover:not(:disabled) {
+        background: var(--color-accent-hover);
+        border-color: var(--color-accent-hover);
+        color: var(--color-accent-contrast);
+    }
+
+    .btn.danger:hover:not(:disabled),
+    .prompt-btn.confirm.delete:hover:not(:disabled) {
+        background: var(--color-danger);
+        border-color: var(--color-danger);
+        color: var(--color-accent-contrast);
     }
 
     /* Modern UI overrides */
     :global(body) {
-        background: var(--gradient-app);
+        background: var(--color-canvas);
         color: var(--color-text);
         font-family: var(--font-ui);
     }
 
     .epub-editor {
-        background: rgba(238, 244, 248, 0.72);
+        background: var(--color-canvas);
         color: var(--color-text);
     }
 
     .preview-header {
         background: var(--color-surface-raised);
         border-bottom: 1px solid var(--color-border);
-        backdrop-filter: blur(18px) saturate(1.12);
     }
 
     .preview-header {
@@ -5101,8 +5057,6 @@ document.addEventListener("click", function (event) {
         width: 340px;
         background: var(--color-surface-raised);
         border-left: 1px solid var(--color-border);
-        box-shadow: -10px 0 30px rgba(23, 36, 52, 0.05);
-        backdrop-filter: blur(16px);
     }
 
     .tabs {
@@ -5130,7 +5084,6 @@ document.addEventListener("click", function (event) {
         background: var(--color-surface);
         color: var(--color-accent-deep);
         border-bottom-color: var(--color-accent);
-        box-shadow: 0 -6px 16px rgba(23, 36, 52, 0.05);
     }
 
     .toc-container {
@@ -5151,13 +5104,9 @@ document.addEventListener("click", function (event) {
     }
 
     /* NOTE: 原为 .image-preview-container, .font-preview-container 共享一条
-       渐变背景规则；字体份已随 FontPreviewPanel 组件下沉，此处保留图片份。 */
+       背景规则；字体份已随 FontPreviewPanel 组件下沉，此处保留图片份。 */
     .image-preview-container {
-        background: linear-gradient(
-            180deg,
-            rgba(247, 250, 253, 0.94),
-            rgba(238, 244, 248, 0.94)
-        );
+        background: var(--color-surface-soft);
     }
 
     .image-preview-container img {
@@ -5167,18 +5116,16 @@ document.addEventListener("click", function (event) {
 
     .dialog-overlay,
     .prompt-overlay {
-        background: rgba(14, 24, 36, 0.36);
-        backdrop-filter: blur(10px);
+        background: var(--color-overlay);
     }
 
     .dialog,
     .prompt-dialog {
         background: var(--color-surface-raised);
-        border: 1px solid var(--color-surface-raised);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-pop);
         color: var(--color-text);
-        backdrop-filter: blur(18px) saturate(1.08);
     }
 
     .dialog {
@@ -5200,11 +5147,7 @@ document.addEventListener("click", function (event) {
     .prompt-btn {
         border-radius: var(--radius-sm);
         border: 1px solid var(--color-border);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         transition:
             background var(--transition-fast),
@@ -5224,17 +5167,26 @@ document.addEventListener("click", function (event) {
 
     .btn.primary,
     .prompt-btn.confirm {
-        background: var(--gradient-accent);
-        border-color: transparent;
+        background: var(--color-accent);
+        border-color: var(--color-accent);
         color: var(--color-accent-contrast);
         box-shadow: none;
     }
 
     .btn.danger,
     .prompt-btn.confirm.delete {
-        background: var(--gradient-danger);
-        border-color: transparent;
-        color: var(--color-surface);
+        background: var(--color-danger);
+        border-color: var(--color-danger);
+        color: var(--color-accent-contrast);
+    }
+
+    /* 深色下 app.css 用 !important 把 .prompt-btn.confirm 刷成主色，
+       删除确认会变成墨蓝；这里对齐 app.css 深色 .btn.danger 的样式 */
+    :global(:root[data-theme="dark"]) .prompt-btn.confirm.delete,
+    :global(:root[data-theme="dark"]) .prompt-btn.confirm.delete:hover:not(:disabled) {
+        background: var(--color-danger-soft) !important;
+        border-color: color-mix(in srgb, var(--color-danger) 36%, transparent) !important;
+        color: var(--color-danger) !important;
     }
 
     .btn.secondary,
@@ -5256,15 +5208,11 @@ document.addEventListener("click", function (event) {
     }
 
     ::-webkit-scrollbar-track {
-        background: rgba(226, 235, 244, 0.72);
+        background: var(--color-surface-soft);
     }
 
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-border-strong);
         border-radius: 999px;
     }
 

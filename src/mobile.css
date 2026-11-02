@@ -268,7 +268,7 @@
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   border-top: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
+  background: var(--color-canvas);
   padding-bottom: var(--safe-bottom);
   z-index: 60;
 }
@@ -323,7 +323,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-sheet-backdrop);
-  background: rgba(11, 20, 30, 0.34);
+  background: var(--color-overlay);
   border: 0;
   padding: 0;
 }

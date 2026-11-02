@@ -24,6 +24,7 @@
     import { platform } from "./platform";
     import { escapeRegExpLiteral, expandExtendedEscapes } from "./findReplace";
     import { EDITOR_FONT_SIZE_KEY } from "./storageKeys";
+    import { tepubEditorColors } from "./codeHighlight";
     import { t } from "$lib/i18n.svelte";
 
     export let doc = "";
@@ -120,7 +121,7 @@
         ".cm-line": { position: "relative" },
         ".cm-line::after": {
             content: '"\\21B5"',
-            color: "rgba(120, 120, 120, 0.9)",
+            color: "var(--color-muted)",
             position: "absolute",
             paddingLeft: "8px",
             pointerEvents: "none",
@@ -366,6 +367,7 @@
                     });
                 }),
                 basicSetup,
+                tepubEditorColors,
                 wrapCompartment.of(wordWrap ? EditorView.lineWrapping : []),
                 whiteSpaceCompartment.of(
                     showWhitespace ? highlightWhitespace() : [],
@@ -416,10 +418,12 @@
                     },
                     // 选中色
                     ".cm-selectionBackground": {
-                        backgroundColor: "rgba(22, 119, 184, 0.34) !important",
+                        backgroundColor:
+                            "var(--color-selection-focused) !important",
                     },
                     "&.cm-focused .cm-selectionBackground": {
-                        backgroundColor: "rgba(22, 119, 184, 0.42) !important",
+                        backgroundColor:
+                            "color-mix(in srgb, var(--color-accent) 38%, transparent) !important",
                     },
                     ".cm-gutters": {
                         backgroundColor: "var(--color-surface-soft)",
@@ -433,21 +437,21 @@
                     },
                     ".cm-scroller::-webkit-scrollbar": { width: "14px" },
                     ".cm-scroller::-webkit-scrollbar-track": {
-                        background:
-                            "color-mix(in srgb, var(--color-border) 32%, transparent)",
+                        background: "transparent",
                     },
                     ".cm-scroller::-webkit-scrollbar-thumb": {
-                        background:
-                            "linear-gradient(180deg, var(--color-border-strong), var(--color-border))",
+                        background: "var(--color-border-strong)",
+                        backgroundClip: "padding-box",
                         borderRadius: "7px",
-                        border: "3px solid color-mix(in srgb, var(--color-border) 32%, transparent)",
+                        border: "3px solid transparent",
                     },
                     ".cm-scroller::-webkit-scrollbar-thumb:hover": {
-                        background:
-                            "linear-gradient(180deg, var(--color-border-strong), var(--color-border-strong))",
+                        background: "var(--color-muted)",
+                        backgroundClip: "padding-box",
                     },
                     ".cm-scroller::-webkit-scrollbar-thumb:active": {
-                        background: "var(--color-border-strong)",
+                        background: "var(--color-text-soft)",
+                        backgroundClip: "padding-box",
                     },
                     // 纯净的着色标题，禁止任何 padding/margin/fontSize 扰乱物理行高
                     ".cm-title-line": {
@@ -749,7 +753,7 @@
 
 {#if initError}
     <div
-        style="padding: 20px; color: red; background: #ffebee; height: 100%; overflow: auto; font-family: monospace; white-space: pre-wrap;"
+        style="padding: 20px; color: var(--color-danger); background: var(--color-danger-soft); height: 100%; overflow: auto; font-family: monospace; white-space: pre-wrap;"
     >
         <h2>编辑器初始化失败</h2>
         {initError}
@@ -845,11 +849,15 @@
     }
 
     :global(.cm-selectionBackground) {
-        background-color: rgba(22, 119, 184, 0.34) !important;
+        background-color: var(--color-selection-focused) !important;
     }
 
     :global(.cm-editor.cm-focused .cm-selectionBackground) {
-        background-color: rgba(22, 119, 184, 0.42) !important;
+        background-color: color-mix(
+            in srgb,
+            var(--color-accent) 38%,
+            transparent
+        ) !important;
     }
 
     :global(.cm-layer) {
@@ -869,7 +877,7 @@
 
     :global(.cm-cursor),
     :global(.cm-dropCursor) {
-        border-left: 1.2px solid black;
+        border-left: 1.2px solid var(--color-text);
         margin-left: -0.6px;
         pointer-events: none;
     }
@@ -940,30 +948,24 @@
     }
 
     :global(.cm-scroller::-webkit-scrollbar-track) {
-        background: color-mix(in srgb, var(--color-border) 32%, transparent);
+        background: transparent;
     }
 
     :global(.cm-scroller::-webkit-scrollbar-thumb) {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-border-strong);
+        background-clip: padding-box;
         border-radius: var(--radius-sm);
-        border: 3px solid
-            color-mix(in srgb, var(--color-border) 32%, transparent);
+        border: 3px solid transparent;
     }
 
     :global(.cm-scroller::-webkit-scrollbar-thumb:hover) {
-        background: linear-gradient(
-            180deg,
-            var(--color-border-strong),
-            var(--color-border)
-        );
+        background: var(--color-muted);
+        background-clip: padding-box;
     }
 
     :global(.cm-scroller::-webkit-scrollbar-thumb:active) {
-        background: var(--color-border);
+        background: var(--color-text-soft);
+        background-clip: padding-box;
     }
 
     /* Dark: keep CodeMirror content area dark-consistent; gutter uses token system already */

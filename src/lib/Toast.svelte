@@ -45,7 +45,7 @@
         border-radius: var(--radius-md, 8px);
         background: var(--color-surface-raised, var(--color-text));
         color: var(--color-text, var(--color-border));
-        box-shadow: var(--shadow-pop, 0 4px 16px rgba(0, 0, 0, 0.35));
+        box-shadow: var(--shadow-pop);
         font-family: var(--font-ui, sans-serif);
         font-size: 13px;
         line-height: 1.5;

@@ -380,8 +380,9 @@
         display: grid;
         place-items: center;
         border-radius: var(--radius-md);
-        background: var(--color-accent-quiet);
-        color: var(--color-accent-deep);
+        background: var(--color-surface-soft);
+        color: var(--color-text-soft);
+        box-shadow: inset 0 0 0 1px var(--color-border);
         font-size: 12px;
         font-weight: 900;
     }
@@ -471,15 +472,14 @@
         gap: 10px;
         border: 1px dashed var(--color-border-strong);
         border-radius: var(--radius-md);
-        background: var(--color-surface-raised);
+        background: var(--color-surface);
         cursor: pointer;
         transition: 0.18s ease;
     }
     .drop-zone:hover,
     .drop-zone.drag-active {
-        border-color: var(--color-accent-deep);
-        background: var(--color-surface);
-        box-shadow: var(--shadow-sm);
+        border-color: var(--color-accent);
+        background: var(--color-surface-soft);
     }
     .drop-icon {
         width: 52px;
@@ -487,8 +487,8 @@
         display: grid;
         place-items: center;
         border-radius: var(--radius-md);
-        background: var(--color-accent-quiet);
-        color: var(--color-accent-deep);
+        background: var(--color-accent-soft);
+        color: var(--color-accent);
         font-family: Georgia, serif;
         font-size: 20px;
         font-weight: 700;
@@ -504,7 +504,7 @@
         margin-top: 8px;
         padding: 8px 17px;
         border-radius: var(--radius-xs);
-        background: var(--color-accent-deep);
+        background: var(--color-accent);
         color: var(--color-accent-contrast);
         font-size: 11px;
         font-weight: 800;
@@ -521,11 +521,11 @@
         background: var(--color-surface);
     }
     .status-card.success {
-        border-color: #bddfcb;
-        background: #fbfffc;
+        border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+        background: var(--color-surface);
     }
     .status-card.error {
-        border-color: #e9c6c6;
+        border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
         background: var(--color-danger-soft);
     }
     .state {
@@ -534,14 +534,14 @@
         display: grid;
         place-items: center;
         border-radius: 50%;
-        background: #e1f5e9;
-        color: #207447;
+        background: var(--color-success-soft);
+        color: var(--color-success);
         font-size: 18px;
         font-weight: 900;
     }
     .error .state {
-        background: #ffe3e3;
-        color: #c42d2d;
+        background: var(--color-danger-soft);
+        color: var(--color-danger);
     }
     .status-copy {
         min-width: 0;
@@ -553,23 +553,23 @@
     }
     .status-copy p {
         margin: 0;
-        color: #526176;
+        color: var(--color-text-soft);
         font-size: 11px;
         line-height: 1.5;
     }
     .status-copy small {
         display: block;
         margin-top: 6px;
-        color: #8390a2;
+        color: var(--color-muted);
         font-size: 9px;
     }
     .download {
         min-height: 36px;
         padding: 0 15px;
-        border: 1px solid var(--color-success);
+        border: 1px solid var(--color-accent);
         border-radius: var(--radius-xs);
-        background: var(--color-success);
-        color: var(--color-surface);
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
         font-size: 11px;
         font-weight: 800;
         cursor: pointer;
@@ -593,10 +593,11 @@
         justify-content: space-between;
         gap: 12px;
         padding: 14px 17px;
-        border: 1px solid #e1c78f;
+        border: 1px solid
+            color-mix(in srgb, var(--color-warning) 35%, transparent);
         border-radius: var(--radius-sm);
         background: var(--color-warning-soft);
-        color: #805b13;
+        color: var(--color-warning-deep);
         cursor: pointer;
     }
     .txt-callout strong {

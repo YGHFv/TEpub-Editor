@@ -213,7 +213,7 @@
         display: grid;
         gap: 10px;
         margin-top: 10px;
-        border: 1px solid rgba(23, 27, 36, 0.08);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
         background: var(--color-surface);
         padding: 12px;
@@ -223,15 +223,16 @@
         min-height: 36px;
         border: 0;
         border-radius: var(--radius-sm);
-        background: var(--color-warning);
-        color: var(--color-surface);
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
         font-weight: 900;
         font-size: 13px;
     }
 
     button.secondary {
         background: var(--color-surface-soft);
-        color: var(--color-warning);
+        border: 1px solid var(--color-border);
+        color: var(--color-accent-deep);
     }
 
     button:disabled {

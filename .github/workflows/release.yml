@@ -120,6 +120,9 @@ jobs:
       - name: run frontend tests
         run: pnpm test
 
+      - name: Run Web API security regression tests
+        run: pnpm test:server
+
       # 这一步是之前完全缺失的。`cargo test` 不带 custom-protocol，于是
       # tauri-codegen 走 dev 分支，直接跳过 frontendDist 的存在性检查 ——
       # 也就是说「pnpm build 能不能产出可嵌入的 build/」这条路径，

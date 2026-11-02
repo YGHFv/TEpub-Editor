@@ -147,7 +147,6 @@
         border: 1px solid var(--web-tool-border);
         border-radius: var(--web-tool-radius-md);
         background: var(--web-tool-surface);
-        box-shadow: var(--shadow-sm);
     }
     .tool-import-mark {
         width: 64px;
@@ -155,8 +154,9 @@
         display: grid;
         place-items: center;
         border-radius: var(--radius-md);
-        background: var(--web-tool-accent-soft);
-        color: var(--web-tool-accent);
+        background: var(--color-surface-soft);
+        color: var(--color-text-soft);
+        box-shadow: inset 0 0 0 1px var(--color-border);
         font-size: 12px;
         font-weight: 900;
         letter-spacing: 0.04em;
@@ -258,7 +258,6 @@
     .tool-import-drop.drag-active {
         border-color: var(--web-tool-accent);
         background: var(--web-tool-surface);
-        box-shadow: var(--shadow-md);
     }
     .tool-import-drop:disabled {
         cursor: wait;

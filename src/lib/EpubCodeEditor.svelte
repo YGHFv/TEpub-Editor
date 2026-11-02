@@ -10,6 +10,7 @@
     import { xml } from "@codemirror/lang-xml";
     import { EPUB_EDITOR_FONT_SIZE_KEY } from "./storageKeys";
     import { onlyWhenActive } from "./keepAlive/viewState";
+    import { tepubEditorColors } from "./codeHighlight";
 
     export let doc = "";
     export let language: "html" | "css" | "xml" | "other" = "other";
@@ -278,6 +279,7 @@
             extensions: [
                 ...(cspNonce ? [EditorView.cspNonce.of(cspNonce)] : []),
                 basicSetup,
+                tepubEditorColors,
                 drawSelection(),
                 wrapCompartment.of(lineWrapping ? EditorView.lineWrapping : []),
                 inputCompartment.of(touchInputExtensions(touchInput)),
@@ -329,24 +331,24 @@
                         height: "8px",
                     },
                     ".cm-scroller::-webkit-scrollbar-track": {
-                        background: "rgba(226, 235, 244, 0.72)",
+                        background: "transparent",
                     },
                     ".cm-scroller::-webkit-scrollbar-thumb": {
-                        background: "linear-gradient(180deg, #bacbda, #93a8bb)",
+                        background: "var(--color-border-strong)",
                         borderRadius: "999px",
                     },
                     ".cm-scroller::-webkit-scrollbar-thumb:hover": {
-                        background: "linear-gradient(180deg, #9dafc0, #748b9f)",
+                        background: "var(--color-muted)",
                     },
-                    // 选中高亮样式 - 明亮的黄色背景
                     ".cm-selectionBackground": {
-                        backgroundColor: "rgba(22, 119, 184, 0.28) !important",
+                        backgroundColor: "var(--color-selection) !important",
                     },
                     "&.cm-focused .cm-selectionBackground": {
-                        backgroundColor: "rgba(22, 119, 184, 0.36) !important",
+                        backgroundColor:
+                            "var(--color-selection-focused) !important",
                     },
                     ".cm-selectionMatch": {
-                        backgroundColor: "rgba(233, 155, 47, 0.28) !important",
+                        backgroundColor: "var(--color-match) !important",
                     },
                 }),
                 themeCompartment.of(

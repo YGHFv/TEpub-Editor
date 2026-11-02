@@ -114,20 +114,12 @@
     }
 
     .cover-placeholder.epub {
-        background: linear-gradient(
-            135deg,
-            var(--color-accent-soft),
-            var(--color-accent-quiet)
-        );
+        background: var(--color-accent-quiet);
         color: var(--color-accent-deep);
     }
 
     .cover-placeholder.txt {
-        background: linear-gradient(
-            135deg,
-            var(--color-surface-soft),
-            var(--color-border)
-        );
+        background: var(--color-surface-soft);
         color: var(--color-text-soft);
     }
 
@@ -162,8 +154,10 @@
         position: absolute;
         top: 6px;
         right: 6px;
-        background: rgba(0, 0, 0, 0.6);
-        color: var(--color-surface);
+        /* 角标压在任意封面图上：底永远是深遮罩，字就固定用白；
+           不能用 --color-surface，深色主题下它是深灰，会和遮罩糊成一片 */
+        background: var(--color-overlay-strong);
+        color: #fff;
         font-size: 9px;
         padding: 2px 6px;
         border-radius: var(--radius-xs);

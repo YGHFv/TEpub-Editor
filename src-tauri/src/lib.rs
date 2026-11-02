@@ -151,6 +151,7 @@ pub fn run() {
             epub::load_epub_file_meta,
             epub::read_epub_file_content,
             epub::read_epub_file_binary,
+            epub::read_epub_raw_file,
             epub::get_epub_temp_dir_path,
             epub::read_epub_files_batch,
             epub::read_epub_binary_batch,

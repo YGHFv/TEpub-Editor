@@ -379,12 +379,11 @@
         min-width: 176px;
         padding: 6px;
         background: var(--color-surface-raised);
-        border: 1px solid var(--color-surface-raised);
+        border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
         box-shadow: var(--shadow-pop);
         font-family: var(--font-ui);
         color: var(--color-text);
-        backdrop-filter: blur(18px) saturate(1.08);
     }
 
     .menu-item {

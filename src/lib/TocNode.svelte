@@ -157,7 +157,8 @@
     .node-content:hover {
         background: var(--color-hover);
         color: var(--color-accent-deep);
-        box-shadow: inset 3px 0 0 rgba(22, 119, 184, 0.24);
+        box-shadow: inset 3px 0 0
+            color-mix(in srgb, var(--color-accent) 24%, transparent);
     }
 
     .expand-icon {

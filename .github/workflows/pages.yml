@@ -40,6 +40,9 @@ jobs:
       - name: Run frontend tests
         run: pnpm test
 
+      - name: Run Web API security regression tests
+        run: pnpm test:server
+
       - name: Build static web app
         run: TEPUB_BASE_PATH=/TEpub-Editor pnpm build:web
 

@@ -674,7 +674,8 @@
 
     .style-template-item.active {
         border-color: var(--color-accent);
-        box-shadow: 0 0 0 3px rgba(22, 119, 184, 0.1);
+        box-shadow: 0 0 0 3px
+            color-mix(in srgb, var(--color-accent) 10%, transparent);
     }
 
     .style-template-main {
@@ -754,12 +755,8 @@
 
     .style-toolbar-btn-primary {
         border-color: var(--color-accent);
-        background: linear-gradient(
-            135deg,
-            var(--color-accent) 0%,
-            var(--color-teal) 100%
-        );
-        color: var(--color-surface);
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
         box-shadow: none;
     }
 
@@ -797,7 +794,6 @@
         line-height: 1.55;
         padding: 12px;
         outline: none;
-        box-shadow: inset 0 1px 3px rgba(23, 36, 52, 0.05);
     }
 
     .style-source-editor textarea:focus {
@@ -811,11 +807,7 @@
         min-width: 38px;
         border: 1px solid var(--color-border);
         border-radius: var(--radius-sm);
-        background: linear-gradient(
-            180deg,
-            var(--color-surface),
-            var(--color-surface-soft)
-        );
+        background: var(--color-surface);
         color: var(--color-text-soft);
         box-shadow: var(--shadow-xs);
         cursor: pointer;
