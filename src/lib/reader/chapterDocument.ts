@@ -272,12 +272,16 @@ export class ChapterBuilder {
     for (const link of Array.from(
       doc.querySelectorAll<HTMLLinkElement>("link"),
     )) {
-      const rel = (link.getAttribute("rel") || "stylesheet").toLowerCase();
+      // rel 是空格分隔的 token 列表：rel="alternate stylesheet" 是备选样式表，
+      // 浏览器默认不启用它，不能当主样式内联进来（否则夜间/大字备选表会覆盖正文）
+      const rels = (link.getAttribute("rel") || "stylesheet")
+        .toLowerCase()
+        .split(/\s+/);
       const path = resolveEpubPath(
         chapterPath,
         link.getAttribute("href") || "",
       );
-      if (!rel.includes("stylesheet") || !path) {
+      if (!rels.includes("stylesheet") || rels.includes("alternate") || !path) {
         link.remove();
         continue;
       }

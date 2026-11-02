@@ -3,17 +3,50 @@ import DOMPurify from "dompurify";
 const STYLE_BLOCK_RE = /(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi;
 const STYLE_MARKUP_RE = /<!\[CDATA\[|\]\]>|<!--|-->/g;
 
+/** XHTML 书的 style 块常包 CDATA 或 HTML 注释；这些标记在 CSS 里没有含义，直接摘掉 */
+function stripStyleMarkup(css: string): string {
+  return css.replace(STYLE_MARKUP_RE, "");
+}
+
+let styleSlotSeq = 0;
+
 /**
- * XHTML 书的 style 块常包 CDATA 或 HTML 注释。DOMPurify 见到 style 里有标记样的文本
- * 会删掉整个元素，整章样式就没了。这些标记在 CSS 里本来就没有含义，清洗前摘掉；
- * 其它标记样的文本留给 DOMPurify 判断。
+ * 把每个 <style> 的内容换成唯一的纯字母占位符，返回替换后的原文与逐块 CSS。
+ *
+ * DOMPurify 的 SAFE_FOR_XML 检查一旦看到 style 文本里出现 `<` 后跟字母 / `/` / `!`，
+ * 就判定「literal text 里混进了标记」，把整个 <style> 删掉 —— 触发条件在真实书里很常见：
+ * CSS 注释里提到标签名（`/* <h1> 标题 *​/`）、content 字符串里的 `<b>`，或
+ * `url("data:image/svg+xml,<svg …")`。命中后该章所有内嵌样式一起消失，排版退化成无样式，
+ * 靠 display:none 隐藏的脚注原文还会被暴露出来。CSS 本来就不由 DOMPurify 解析，
+ * 先摘出、清洗完再写回即可绕开这条检查。
  */
-function stripStyleMarkup(source: string): string {
-  return source.replace(
+function slotStyleBlocks(
+  source: string,
+): { source: string; blocks: string[]; replace: (html: string) => string } {
+  const blocks: string[] = [];
+  // 前缀带自增序号，避免正文恰好含同样文本时被误替换
+  const prefix = `tepubstyleslot${++styleSlotSeq}z`;
+  const slotted = source.replace(
     STYLE_BLOCK_RE,
-    (_match, open, css, close) =>
-      `${open}${css.replace(STYLE_MARKUP_RE, "")}${close}`,
+    (_match, open: string, css: string, close: string) => {
+      const token = `${prefix}${blocks.length}end`;
+      blocks.push(stripStyleMarkup(css));
+      return `${open}${token}${close}`;
+    },
   );
+  const re = new RegExp(`${prefix}(\\d+)end`, "g");
+  return {
+    source: slotted,
+    blocks,
+    // 函数式替换：CSS 里的 `$&`、`$1` 不会被当成替换模式
+    replace: (html) =>
+      blocks.length
+        ? html.replace(re, (match, index: string) => {
+            const css = blocks[Number(index)];
+            return css === undefined ? match : css;
+          })
+        : html,
+  };
 }
 
 /** Sanitize only rendered copies; the editable/exported EPUB source stays unchanged. */
@@ -21,7 +54,8 @@ export function sanitizeEpubMarkup(
   source: string,
   wholeDocument = false,
 ): string {
-  return DOMPurify.sanitize(stripStyleMarkup(source), {
+  const { source: slotted, replace } = slotStyleBlocks(source);
+  const sanitized = DOMPurify.sanitize(slotted, {
     WHOLE_DOCUMENT: wholeDocument,
     ADD_TAGS: ["style", "link"],
     ADD_ATTR: ["epub:type", "xmlns", "xmlns:epub", "xlink:href"],
@@ -46,6 +80,7 @@ export function sanitizeEpubMarkup(
       // chapter1.xhtml、Images/a.png 这类相对路径会被当成非法地址删掉
       /^(?:(?:https?|blob|asset|tauri):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   });
+  return replace(sanitized);
 }
 
 export function safeEpubDocument(source: string): Document {

@@ -115,6 +115,30 @@ describe("EPUB render isolation", () => {
     expect(styles("<style></style><script>bad()</script>")).toBe("");
   });
 
+  it("keeps a style block whose CSS contains angle brackets DOMPurify would flag", () => {
+    const styles = (source: string) =>
+      safeEpubDocument(source).querySelector("style")?.textContent ?? null;
+    // CSS 注释里提到标签名
+    expect(styles("<style>/* <h1> 标题 */ p{color:red}</style>")).toContain(
+      "p{color:red}",
+    );
+    // content 字符串里带标签样文本
+    expect(
+      styles(`<style>p::before{content:"<b>"}</style>`),
+    ).toContain("content:");
+    // 内联 SVG data URL（装饰项目符号常见写法）
+    const svg =
+      styles(`<style>li{background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'></svg>")}</style>`);
+    expect(svg).toContain("data:image/svg+xml");
+    // 多个 style 块各写回各自的内容（不串位）
+    const doc = safeEpubDocument(
+      `<style>/* <a> */ .one{color:red}</style><style>/* <b> */ .two{color:blue}</style>`,
+    );
+    const all = [...doc.querySelectorAll("style")].map((s) => s.textContent);
+    expect(all[0]).toContain(".one");
+    expect(all[1]).toContain(".two");
+  });
+
   it("preserves inline image data but rejects data-document navigation", () => {
     const doc = safeEpubDocument(`<img src="data:image/png;base64,iVBORw0KGgo=">
       <a href="data:text/html,<script>bad()</script>">bad</a>`);

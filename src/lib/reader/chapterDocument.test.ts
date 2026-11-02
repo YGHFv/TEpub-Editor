@@ -162,6 +162,23 @@ describe("ChapterBuilder", () => {
     expect(css.match(/blob:test-\d+/g)).toHaveLength(2);
   });
 
+  it("inlines the primary stylesheet but drops alternate ones", async () => {
+    const { io, textCalls } = fakeIo(
+      {
+        "a.xhtml": `<html><head><link rel="stylesheet" href="day.css"/><link rel="stylesheet alternate" href="night.css"/></head><body><p>x</p></body></html>`,
+        "day.css": `body{color:#111}`,
+        "night.css": `body{color:#eee;background:#111}`,
+      },
+    );
+    const doc = parse((await new ChapterBuilder(io).build("a.xhtml")).html);
+    const css = doc.querySelector("style")?.textContent ?? "";
+    expect(css).toContain("#111");
+    expect(css).not.toContain("#eee");
+    // 备选表根本不读，省一次 IO
+    expect(textCalls).not.toContain("night.css");
+    expect(doc.querySelector("link")).toBeNull();
+  });
+
   it("survives circular imports", async () => {
     const { io } = fakeIo({
       "a.xhtml": `<html><head><link rel="stylesheet" href="x.css"/></head><body></body></html>`,

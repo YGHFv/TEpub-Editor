@@ -188,6 +188,8 @@
         ch: number;
         sp: number;
         fraction?: number;
+        /** 滚动模式下章内像素位置（比 fraction 精确，旧版存过同名字段） */
+        scrollOffset?: number;
         title: string;
         preview: string;
         time: number;
@@ -205,6 +207,8 @@
     let totalSpreads = 1;
     /** 章节内进度：重排后页数会变，按比例才能回到原来读到的地方 */
     let chapterFraction = 0;
+    /** 滚动模式下当前章内像素偏移，比 fraction 精确，给书签去重/跳转用 */
+    let currentScrollOffset = 0;
 
     $: chapterTitle =
         currentChapterIdx > 0
@@ -223,18 +227,29 @@
     $: isBookmarked = bookmarks.some(
         (mark) =>
             mark.ch === currentChapterIdx &&
-            samePlace(mark, currentSpread, chapterFraction),
+            samePlace(mark, currentSpread, chapterFraction, currentScrollOffset),
     );
 
-    function samePlace(mark: Bookmark, spread: number, fraction: number) {
+    function samePlace(
+        mark: Bookmark,
+        spread: number,
+        fraction: number,
+        scrollOffset: number,
+    ) {
         if (pageMode === "paginated") {
             return mark.fraction === undefined
                 ? mark.sp === spread
                 : spreadFromFraction(mark.fraction, totalSpreads) === spread;
         }
-        return mark.fraction !== undefined
-            ? Math.abs(mark.fraction - fraction) < 0.01
-            : false;
+        // 滚动模式：优先按 fraction 比；旧版留下的书签可能只有 scrollOffset（没有 fraction），
+        // 回退到像素比较，否则那些旧书签永远判为「未加书签」，能重复添加
+        if (mark.fraction !== undefined) {
+            return Math.abs(mark.fraction - fraction) < 0.01;
+        }
+        if (mark.scrollOffset !== undefined) {
+            return Math.abs(mark.scrollOffset - scrollOffset) < 120;
+        }
+        return false;
     }
 
     // ===== DOM 引用 =====
@@ -514,13 +529,11 @@
                     item.iframe.offsetTop + item.iframe.offsetHeight > top,
             ) ?? panes[panes.length - 1];
         currentChapterIdx = pane.chapter;
+        const offsetInPane = top - pane.iframe.offsetTop;
+        currentScrollOffset = Math.max(0, offsetInPane);
         chapterFraction = Math.max(
             0,
-            Math.min(
-                1,
-                (top - pane.iframe.offsetTop) /
-                    Math.max(1, pane.iframe.offsetHeight),
-            ),
+            Math.min(1, offsetInPane / Math.max(1, pane.iframe.offsetHeight)),
         );
     }
 
@@ -1120,17 +1133,33 @@
         } catch {}
     }
     function addBookmark() {
+        // 同位置不重复添加（旧版有这道守卫；只靠按钮 disabled 不够 —— 滚动模式下
+        // 轻微滚动就会让 fraction 越过 0.01 阈值，同一屏能连加两条）
+        if (
+            bookmarks.some(
+                (mark) =>
+                    mark.ch === currentChapterIdx &&
+                    samePlace(
+                        mark,
+                        currentSpread,
+                        chapterFraction,
+                        currentScrollOffset,
+                    ),
+            )
+        ) {
+            return;
+        }
         const pane = panes.find((item) => item.chapter === currentChapterIdx);
-        const top =
-            pageMode === "scroll" && pane
-                ? viewportEl.scrollTop - pane.iframe.offsetTop
-                : 0;
+        const top = pageMode === "scroll" ? currentScrollOffset : 0;
         const preview = pane?.doc ? firstVisibleText(pane.doc, top) : "";
         bookmarks = [
             {
                 ch: currentChapterIdx,
                 sp: pageMode === "paginated" ? currentSpread : 0,
                 fraction: chapterFraction,
+                ...(pageMode === "scroll"
+                    ? { scrollOffset: currentScrollOffset }
+                    : {}),
                 title:
                     spine[currentChapterIdx]?.title ||
                     t("第 {index} 节", { index: currentChapterIdx + 1 }),
@@ -1148,12 +1177,14 @@
     function gotoBookmark(mark: Bookmark) {
         activePanel = "";
         userMoved();
-        void goToChapter(
-            mark.ch,
+        // 滚动模式的旧书签可能只有 scrollOffset（像素级，比 sp*视口高 精确）
+        const place: Place =
             mark.fraction !== undefined
                 ? { fraction: mark.fraction }
-                : { spread: mark.sp },
-        );
+                : mark.scrollOffset !== undefined
+                  ? { pixels: mark.scrollOffset }
+                  : { spread: mark.sp };
+        void goToChapter(mark.ch, place);
     }
     function formatBookmarkTime(time: number) {
         const date = new Date(time);
@@ -1192,7 +1223,16 @@
     }
 
     function onFrameKeydown(event: KeyboardEvent) {
-        if (event.target === event.currentTarget) handleKey(event);
+        if (event.target !== event.currentTarget) return;
+        // 焦点在阅读区本身时，Enter/Space 唤起或收起工具栏（沿用旧版语义），不翻页。
+        // 正文 iframe 内的按键走另一条路径（ChapterPane 的 onKey），仍是翻页
+        const key = event.key;
+        if (key === "Enter" || key === " ") {
+            event.preventDefault();
+            activePanel = activePanel ? "" : "menu";
+            return;
+        }
+        handleKey(event);
     }
 
     async function back() {
@@ -1405,7 +1445,13 @@
             </div>
         {/if}
         <div class="rd-corner rd-corner-bl">{nowStr}</div>
-        <div class="rd-corner rd-corner-br">{progressPercent.toFixed(1)}%</div>
+        <!-- 平移模式给章内页码（旧版这里是全书页码，新架构每章独立 iframe 拿不到全书列数）；
+             滚动模式没有页的概念，仍给百分比 -->
+        <div class="rd-corner rd-corner-br">
+            {pageMode === "paginated"
+                ? `${currentSpread + 1} / ${totalSpreads}`
+                : progressPercent.toFixed(1) + "%"}
+        </div>
     {/if}
 
     <!-- 底部工具栏：5 tab + 当前面板内容 -->
