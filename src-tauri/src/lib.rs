@@ -61,6 +61,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|app| {
+            // 上次会话异常/正常退出留下的解压目录都不会被自动删除（EPUB_CACHE 是
+            // static，进程退出不跑 Drop），这里趁本次会话还没打开书先全部清掉
+            epub::sweep_stale_extractions(app.handle());
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
                 let app_bg = Some(Color(238, 244, 248, 255));
@@ -148,6 +151,7 @@ pub fn run() {
             search::advanced_replace,
             epub::export_epub,
             epub::extract_epub,
+            epub::release_epub,
             epub::load_epub_file_meta,
             epub::read_epub_file_content,
             epub::read_epub_file_binary,

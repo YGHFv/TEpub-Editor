@@ -14,6 +14,10 @@ pub(crate) struct EpubCache {
     pub(crate) text_cache: HashMap<String, String>,
     pub(crate) binary_cache: HashMap<String, Vec<u8>>,
     pub(crate) temp_dir: Option<TempDir>,
+    /// 正在使用这份解压结果的调用方 token（每个页面视图实例一个）。
+    /// 缓存被阅读器、编辑器、手机编辑器共用，谁都不能在别人还在用时把它删掉，
+    /// 所以最后一个持有者 release 之后才真正丢弃 TempDir。
+    pub(crate) holders: HashSet<String>,
 }
 
 impl EpubCache {
@@ -22,6 +26,7 @@ impl EpubCache {
             text_cache: HashMap::new(),
             binary_cache: HashMap::new(),
             temp_dir: None,
+            holders: HashSet::new(),
         }
     }
 }

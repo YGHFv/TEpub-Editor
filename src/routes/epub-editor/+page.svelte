@@ -30,6 +30,11 @@
     import EpubCodeEditor from "$lib/EpubCodeEditor.svelte";
     import ContextMenu from "$lib/ContextMenu.svelte";
     import FileTreePanel from "$lib/epubEditor/FileTreePanel.svelte";
+    import {
+        acquireEpub,
+        createEpubHolder,
+        releaseEpub,
+    } from "$lib/epubCache";
     import TabsBar from "$lib/epubEditor/TabsBar.svelte";
     import FindReplacePanel from "$lib/epubEditor/FindReplacePanel.svelte";
     import { safeEpubDocument } from "$lib/epubEditor/safeContent";
@@ -114,7 +119,11 @@
     onMount(() => {
         registerKeepAliveGuard(ownTabId, hasUnsavedChanges);
     });
-    onDestroy(() => unregisterKeepAliveGuard(ownTabId));
+    onDestroy(() => {
+        unregisterKeepAliveGuard(ownTabId);
+        // 摘掉解压缓存持有权（同一本书可能还有别的标签在用，由后端引用计数兜底）
+        releaseEpub(epubPath, epubHolder);
+    });
 
     interface EpubFileNode {
         name: string;
@@ -788,6 +797,9 @@
     // 切回来时重新读会导致把别的书当成当前书
     const routeFileParam = () => ownUrl.searchParams.get("file") || "";
 
+    // 本视图实例的解压缓存持有权，换书/卸载时据此释放（见 $lib/epubCache）
+    const epubHolder = createEpubHolder();
+
     const loadEpub = async () => {
         const routePath = routeFileParam();
         const isNewRoutePath =
@@ -822,13 +834,16 @@
                     epubPath: requestedPath,
                 },
             );
+            const previousEpubPath = epubPath;
             epubPath = prepared.processed_path || requestedPath;
             sourceEpubPath = prepared.source_path || requestedPath;
+            // 换了另一本书：归还旧书的解压缓存持有权（同一本重载时不能释放）
+            if (previousEpubPath && previousEpubPath !== epubPath) {
+                releaseEpub(previousEpubPath, epubHolder);
+            }
 
             setLoadingMessage("正在解压 EPUB 文件树...");
-            fileTree = await platform.invoke<EpubFileNode[]>("extract_epub", {
-                epubPath,
-            });
+            fileTree = await acquireEpub<EpubFileNode[]>(epubPath, epubHolder);
             setLoadingMessage("正在整理 EPUB 文件树...");
             showEpubPrepareNotice(prepared);
 

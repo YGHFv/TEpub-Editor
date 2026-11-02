@@ -21,6 +21,13 @@ export interface ChapterIo {
   ): Promise<Record<string, ArrayBuffer | Uint8Array>>;
 }
 
+/** build 的产物：可直接放进 iframe srcdoc 的 HTML + 本章占用的资源路径 */
+export interface BuiltChapter {
+  html: string;
+  /** 本章引用且已转成 blob 的资源路径，章节离开缓存时交回 release() */
+  assets: string[];
+}
+
 const XLINK_NS = "http://www.w3.org/1999/xlink";
 const ASSET_MARK = "tepub-asset:";
 const INLINE_STYLE_ATTR = "data-tepub-style";
@@ -146,6 +153,8 @@ function markedPaths(css: string): string[] {
 export class ChapterBuilder {
   private readonly cssCache = new Map<string, Promise<string>>();
   private readonly blobUrls = new Map<string, string>();
+  /** 每个资源被多少张「已缓存/在屏章节」引用；归零才 revoke */
+  private readonly refCounts = new Map<string, number>();
 
   constructor(private readonly io: ChapterIo) {}
 
@@ -153,7 +162,27 @@ export class ChapterBuilder {
   dispose(): void {
     for (const url of this.blobUrls.values()) URL.revokeObjectURL(url);
     this.blobUrls.clear();
+    this.refCounts.clear();
     this.cssCache.clear();
+  }
+
+  /**
+   * 章节离开缓存时调用，归还 build 时报出的资源列表。共享资源（尤其外链样式表里的
+   * 字体，被几百章引用）按引用计数，只有最后一章归还时才真正 revoke，避免误伤仍被
+   * 其它缓存章节引用的图/字。列表由调用方随缓存条目保存，所以与章节路径是否唯一无关。
+   */
+  release(assets: readonly string[]): void {
+    for (const path of assets) {
+      const left = (this.refCounts.get(path) ?? 1) - 1;
+      if (left > 0) {
+        this.refCounts.set(path, left);
+        continue;
+      }
+      this.refCounts.delete(path);
+      const url = this.blobUrls.get(path);
+      if (url) URL.revokeObjectURL(url);
+      this.blobUrls.delete(path);
+    }
   }
 
   private async readText(path: string): Promise<string | null> {
@@ -223,8 +252,11 @@ export class ChapterBuilder {
     );
   }
 
-  /** 生成可以直接放进 iframe srcdoc 的整页 HTML */
-  async build(chapterPath: string): Promise<string> {
+  /**
+   * 生成可以直接放进 iframe srcdoc 的整页 HTML。
+   * 同时报出本章持有的资源路径：调用方把它和缓存条目一起保存，淘汰时交给 release。
+   */
+  async build(chapterPath: string): Promise<BuiltChapter> {
     const source = await this.readText(chapterPath);
     if (source === null) throw new Error(`章节不存在：${chapterPath}`);
     const doc = safeEpubDocument(expandSelfClosedTags(source));
@@ -286,6 +318,12 @@ export class ChapterBuilder {
 
     await this.ensureAssets(assets);
 
+    // 只登记真的拿到 blob 的资源（读失败的会落到 MISSING_ASSET_URL，没有可释放的东西）
+    const held = [...new Set(assets)].filter((p) => this.blobUrls.has(p));
+    for (const path of held) {
+      this.refCounts.set(path, (this.refCounts.get(path) ?? 0) + 1);
+    }
+
     for (const { element, css } of styleTargets) {
       // DOMParser 文档继承页面 CSP：先写 nonce 再写内容，否则每个 style 都报一条拦截
       if (nonce) element.setAttribute("nonce", nonce);
@@ -305,7 +343,10 @@ export class ChapterBuilder {
       element.setAttributeNS(XLINK_NS, "xlink:href", url);
       element.setAttribute("href", url);
     }
-    return `<!doctype html>${doc.documentElement.outerHTML}`;
+    return {
+      html: `<!doctype html>${doc.documentElement.outerHTML}`,
+      assets: held,
+    };
   }
 }
 

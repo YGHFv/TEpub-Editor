@@ -139,7 +139,7 @@ describe("ChapterBuilder", () => {
     const { io } = fakeIo({
       "a.xhtml": `<html><head><title/></head><body><p>正文</p></body></html>`,
     });
-    const doc = parse(await new ChapterBuilder(io).build("a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("a.xhtml")).html);
     expect(doc.querySelector("p")?.textContent).toBe("正文");
   });
 
@@ -152,7 +152,7 @@ describe("ChapterBuilder", () => {
       },
       { "O/I/bg.png": PNG, "O/F/f.ttf": PNG },
     );
-    const doc = parse(await new ChapterBuilder(io).build("O/T/a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("O/T/a.xhtml")).html);
     const css = doc.querySelector("style")?.textContent ?? "";
     expect(doc.querySelector("link")).toBeNull();
     expect(css).toContain("@font-face");
@@ -169,7 +169,7 @@ describe("ChapterBuilder", () => {
       "y.css": `@import "x.css";h1{color:blue}`,
     });
     const css =
-      parse(await new ChapterBuilder(io).build("a.xhtml")).querySelector(
+      parse((await new ChapterBuilder(io).build("a.xhtml")).html).querySelector(
         "style",
       )?.textContent ?? "";
     expect(css).toContain("p{color:red}");
@@ -185,7 +185,7 @@ describe("ChapterBuilder", () => {
       },
       { "O/i/h.png": PNG, "O/i/b.png": PNG },
     );
-    const doc = parse(await new ChapterBuilder(io).build("O/a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("O/a.xhtml")).html);
     expect(doc.querySelector("style")?.textContent).toMatch(/blob:test-\d+/);
     expect(doc.querySelector("[style]")).toBeNull();
     expect(doc.body.getAttribute("data-tepub-style")).toMatch(/blob:test-\d+/);
@@ -202,7 +202,7 @@ describe("ChapterBuilder", () => {
       },
       { "O/I/a.png": PNG },
     );
-    const doc = parse(await new ChapterBuilder(io).build("O/T/a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("O/T/a.xhtml")).html);
     const imgs = doc.querySelectorAll("img");
     expect(imgs[0].getAttribute("src")).toBe("blob:test-1");
     expect(imgs[1].getAttribute("src")).toBe("https://x.y/z.png");
@@ -216,7 +216,7 @@ describe("ChapterBuilder", () => {
     const { io } = fakeIo({
       "a.xhtml": `<html><body onload="x()"><script>bad()</script><img src="a.png" onerror="x()"/></body></html>`,
     });
-    const doc = parse(await new ChapterBuilder(io).build("a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("a.xhtml")).html);
     expect(doc.querySelector("script")).toBeNull();
     expect(doc.body.hasAttribute("onload")).toBe(false);
     expect(doc.querySelector("img")?.hasAttribute("onerror")).toBe(false);
@@ -229,7 +229,7 @@ describe("ChapterBuilder", () => {
     const { io } = fakeIo({
       "a.xhtml": `<html><head><style nonce="evil">p{color:red}</style></head><body></body></html>`,
     });
-    const doc = parse(await new ChapterBuilder(io).build("a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("a.xhtml")).html);
     expect(doc.querySelector("style")?.getAttribute("nonce")).toBe("n-1");
   });
 
@@ -253,7 +253,7 @@ describe("ChapterBuilder", () => {
     const { io } = fakeIo({
       "a.xhtml": `<html><head><link rel="stylesheet" href="gone.css"/></head><body><img src="gone.png"/><p>x</p></body></html>`,
     });
-    const doc = parse(await new ChapterBuilder(io).build("a.xhtml"));
+    const doc = parse((await new ChapterBuilder(io).build("a.xhtml")).html);
     expect(doc.querySelector("p")?.textContent).toBe("x");
     expect(doc.querySelector("img")?.getAttribute("src")).toBe("gone.png");
   });
@@ -263,7 +263,7 @@ describe("ChapterBuilder", () => {
       "a.xhtml": `<html><head><style>@font-face{font-family:F;src:url(gone.ttf)}</style></head><body></body></html>`,
     });
     const css =
-      parse(await new ChapterBuilder(io).build("a.xhtml")).querySelector(
+      parse((await new ChapterBuilder(io).build("a.xhtml")).html).querySelector(
         "style",
       )?.textContent ?? "";
     expect(css).not.toContain("tepub-asset:");
@@ -275,7 +275,7 @@ describe("ChapterBuilder", () => {
       "a.xhtml": `<html><head><style><![CDATA[ p{color:red} ]]></style></head><body></body></html>`,
     });
     const css =
-      parse(await new ChapterBuilder(io).build("a.xhtml")).querySelector(
+      parse((await new ChapterBuilder(io).build("a.xhtml")).html).querySelector(
         "style",
       )?.textContent ?? "";
     expect(css).not.toContain("CDATA");
@@ -291,6 +291,52 @@ describe("ChapterBuilder", () => {
     await builder.build("a.xhtml");
     builder.dispose();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test-1");
+  });
+
+  it("reports held assets and revokes a shared asset only when its last holder releases", async () => {
+    const { io, binaryCalls } = fakeIo(
+      {
+        "a.xhtml": `<html><head><link rel="stylesheet" href="s.css"/></head><body><img src="only-a.png"/></body></html>`,
+        "b.xhtml": `<html><head><link rel="stylesheet" href="s.css"/></head><body></body></html>`,
+        "s.css": `@font-face{font-family:F;src:url(f.ttf)}`,
+      },
+      { "f.ttf": PNG, "only-a.png": PNG },
+    );
+    const builder = new ChapterBuilder(io);
+    const a = await builder.build("a.xhtml");
+    const b = await builder.build("b.xhtml");
+    expect(a.assets.sort()).toEqual(["f.ttf", "only-a.png"]);
+    expect(b.assets).toEqual(["f.ttf"]);
+    // 字体 blob 的 URL 在 b 的样式里（b 只引用了字体），拿它做断言，不依赖编号顺序
+    const fontUrl = parse(b.html).querySelector("style")!.textContent!.match(
+      /blob:test-\d+/,
+    )![0];
+
+    // a 离开缓存：独占的图片立刻释放，共享字体还被 b 持有
+    builder.release(a.assets);
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(fontUrl);
+
+    // b 也离开：字体最后一个持有者走了，这才 revoke
+    builder.release(b.assets);
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(fontUrl);
+
+    // 释放后再构建会重新读取并创建新 blob，而不是用已失效的 URL
+    const again = await builder.build("b.xhtml");
+    const againUrl = parse(again.html)
+      .querySelector("style")!
+      .textContent!.match(/blob:test-\d+/)![0];
+    expect(againUrl).not.toBe(fontUrl);
+    expect(binaryCalls).toHaveLength(2);
+  });
+
+  it("does not count assets that failed to load", async () => {
+    const { io } = fakeIo({
+      "a.xhtml": `<html><body><img src="gone.png"/></body></html>`,
+    });
+    const built = await new ChapterBuilder(io).build("a.xhtml");
+    expect(built.assets).toEqual([]);
   });
 
   it("rejects when the chapter itself cannot be read", async () => {

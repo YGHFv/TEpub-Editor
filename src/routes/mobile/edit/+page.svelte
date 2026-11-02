@@ -17,6 +17,11 @@
     } from "$lib/mobileFlow";
     import EpubCodeEditor from "$lib/EpubCodeEditor.svelte";
     import CustomSelect from "$lib/CustomSelect.svelte";
+    import {
+        acquireEpub,
+        createEpubHolder,
+        releaseEpub,
+    } from "$lib/epubCache";
     import { t } from "$lib/i18n.svelte";
 
     interface EpubFileNode {
@@ -176,6 +181,7 @@
         try {
             busy = true;
             selectedName = name || selectionName(epubPath);
+            const previousPath = selectedPath;
             selectedPath = epubPath;
             bookTitle = selectionName(selectedName).replace(/\.epub$/i, "");
             try {
@@ -187,9 +193,11 @@
             } catch (_) {
                 // metadata is a nice-to-have for the mobile header
             }
-            fileTree = await invoke<EpubFileNode[]>("extract_epub", {
-                epubPath,
-            });
+            fileTree = await acquireEpub<EpubFileNode[]>(epubPath, epubHolder);
+            // 换了另一本书：归还旧书的解压缓存持有权
+            if (previousPath && previousPath !== epubPath) {
+                releaseEpub(previousPath, epubHolder);
+            }
             refreshFlatFiles(fileTree);
             status = t("已解包 {count} 个文件。", {
                 count: flatFiles.length,
@@ -487,9 +495,7 @@
     ) {
         if (!selectedPath) return;
         if (focusGroup) preserve.add(focusGroup);
-        fileTree = await invoke<EpubFileNode[]>("extract_epub", {
-            epubPath: selectedPath,
-        });
+        fileTree = await acquireEpub<EpubFileNode[]>(selectedPath, epubHolder);
         refreshFlatFiles(fileTree, preserve);
         loadFileMetaInBackground(selectedPath);
     }
@@ -1411,6 +1417,8 @@
      * guard 就永远命不中。
      */
     const ownTabId = tabIdFor(viewUrl().pathname, viewUrl().search);
+    // 本视图实例的解压缓存持有权，换书/卸载时据此释放（见 $lib/epubCache）
+    const epubHolder = createEpubHolder();
 
     onMount(() => {
         const selection = readMobileSelection(window.location.search);
@@ -1457,7 +1465,10 @@
         };
     });
 
-    onDestroy(() => unregisterKeepAliveGuard(ownTabId));
+    onDestroy(() => {
+        unregisterKeepAliveGuard(ownTabId);
+        releaseEpub(selectedPath, epubHolder);
+    });
 </script>
 
 <svelte:head>

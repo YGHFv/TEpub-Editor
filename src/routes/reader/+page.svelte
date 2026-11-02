@@ -21,6 +21,7 @@
         THEME_RESOLVED_EVENT,
     } from "$lib/appSettings";
     import { closeCurrentTab, usesMultiWindow } from "$lib/secondaryTabs";
+    import { createEpubHolder, releaseEpub } from "$lib/epubCache";
     import {
         currentKeepAliveView,
         onlyWhenActive,
@@ -41,6 +42,7 @@
     import {
         ChapterBuilder,
         resolveEpubPath,
+        type BuiltChapter,
     } from "$lib/reader/chapterDocument";
     import {
         ChapterPane,
@@ -83,6 +85,8 @@
     const keepAliveView = currentKeepAliveView();
     // getContext 只能在组件初始化时读：把本页地址先取出来，onMount 里直接用
     const ownUrl = viewUrl();
+    // 本视图实例的解压缓存持有权，卸载时据此释放（见 $lib/epubCache）
+    const epubHolder = createEpubHolder();
     // 保活下 <title> 会被别的页面覆盖，标题统一交给视图宿主登记
     const setWindowTitle = titleSetter();
     // 隐藏的阅读器也一直挂着，不判当前视图的话会抢走可见页面的方向键
@@ -288,7 +292,7 @@
     let resizeObserver: ResizeObserver | null = null;
     let resizeFrame = 0;
     let scrollSaveTimer: ReturnType<typeof setTimeout> | null = null;
-    const htmlCache = new Map<number, Promise<string>>();
+    const htmlCache = new Map<number, Promise<BuiltChapter>>();
     const paneWatchers = new WeakMap<ChapterPane, () => void>();
 
     // 原书主题完全按书的样式显示，配了自定义背景图时就要盖掉书的底色
@@ -312,20 +316,25 @@
         if (cached) {
             htmlCache.delete(index);
             htmlCache.set(index, cached);
-            return cached;
+            return cached.then((built) => built.html);
         }
         const pending = builder!
             .build(spine[index].path)
-            .catch((error: unknown) => {
+            .catch((error: unknown): BuiltChapter => {
                 console.warn("章节加载失败:", spine[index].path, error);
                 htmlCache.delete(index);
-                return errorChapterHtml(spine[index].path);
+                return { html: errorChapterHtml(spine[index].path), assets: [] };
             });
         htmlCache.set(index, pending);
         while (htmlCache.size > HTML_CACHE_LIMIT) {
-            htmlCache.delete(htmlCache.keys().next().value as number);
+            const evicted = htmlCache.keys().next().value as number;
+            const entry = htmlCache.get(evicted)!;
+            htmlCache.delete(evicted);
+            // 章节的 blob（图片/字体）跟着缓存条目一起归还，否则 keep-alive 下永不回收。
+            // 在屏的章节一定在缓存里（上限 8 > 同屏最多 3 章），不会把正在显示的图释放掉
+            void entry.then((built) => builder?.release(built.assets));
         }
-        return pending;
+        return pending.then((built) => built.html);
     }
 
     /** 空闲时把下一章先准备好，翻页不用等读文件 */
@@ -927,7 +936,7 @@
 
     async function loadBook() {
         try {
-            book = await openReaderBook(bookSourcePath, setLoadingMessage);
+            book = await openReaderBook(bookSourcePath, setLoadingMessage, epubHolder);
             builder = new ChapterBuilder(book.io);
             bookTitle = book.title;
             spine = book.spine;
@@ -1310,6 +1319,8 @@
         htmlCache.clear();
         builder?.dispose();
         builder = null;
+        // 摘掉解压缓存持有权，最后一个持有者走了后端才删解压目录
+        if (book) releaseEpub(book.epubPath, epubHolder);
     });
 </script>
 

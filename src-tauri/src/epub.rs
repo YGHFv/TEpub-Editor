@@ -1725,12 +1725,69 @@ pub async fn export_epub(
 
 // --- EPUB 编辑器相关命令 ---
 
+/// 关闭一本书：摘掉这个调用方的持有权，最后一个持有者走人才丢弃缓存条目，
+/// TempDir 随之 Drop、解压目录被删除。
+///
+/// 阅读器与编辑器共用同一份解压缓存（键是 processed path），所以不能由谁想删就删；
+/// 前端每个页面视图实例用一个随机 holder 登记，谁都不影响别人。
+#[tauri::command]
+pub async fn release_epub(epub_path: String, holder: String) -> Result<(), String> {
+    // 在锁外 Drop TempDir：删目录可能慢，不要抱着全局锁做 IO
+    let removed = {
+        let mut cache_guard = lock_epub_cache()?;
+        let empty = match cache_guard.get_mut(&epub_path) {
+            Some(cache) => {
+                cache.holders.remove(&holder);
+                cache.holders.is_empty()
+            }
+            None => false,
+        };
+        if empty {
+            cache_guard.remove(&epub_path)
+        } else {
+            None
+        }
+    };
+    if removed.is_some() {
+        tauri::async_runtime::spawn_blocking(move || drop(removed))
+            .await
+            .map_err(|e| format!("释放 EPUB 缓存失败: {}", e))?;
+    }
+    Ok(())
+}
+
+/// 启动时清掉上次留下的解压目录。
+///
+/// `EPUB_CACHE` 是 static，进程退出不会跑 Drop，每本打开过的书都会在
+/// `_data/extract/epub_*` 留一份完整解压副本，跨会话只增不减。本次会话还没
+/// 打开任何书，所以这里的目录全是孤儿，可以整个清掉。
+pub(crate) fn sweep_stale_extractions(app: &tauri::AppHandle) {
+    let Ok(root) = library_extract_dir(app) else {
+        return;
+    };
+    let Ok(entries) = fs::read_dir(&root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_ours = entry
+            .file_name()
+            .to_str()
+            .map(|name| name.starts_with("epub_"))
+            .unwrap_or(false);
+        if is_ours && path.is_dir() {
+            let _ = fs::remove_dir_all(&path);
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn extract_epub(
     app: tauri::AppHandle,
     epub_path: String,
+    holder: String,
 ) -> Result<Vec<EpubFileNode>, String> {
-    tauri::async_runtime::spawn_blocking(move || extract_epub_impl(app, epub_path))
+    tauri::async_runtime::spawn_blocking(move || extract_epub_impl(app, epub_path, holder))
         .await
         .map_err(|e| format!("解压 EPUB 任务失败: {}", e))?
 }
@@ -1738,6 +1795,7 @@ pub async fn extract_epub(
 fn extract_epub_impl(
     app: tauri::AppHandle,
     epub_path: String,
+    holder: String,
 ) -> Result<Vec<EpubFileNode>, String> {
     // 1. 检查是否已经有缓存且临时内容未关闭
     let existing_temp_path = {
@@ -1988,12 +2046,16 @@ fn extract_epub_impl(
     }
 
     // 初始化全局缓存 (仅在新建时)
-    if _temp_dir_keep.is_some() {
+    {
         let mut cache_guard = lock_epub_cache()?;
-        let mut cache = EpubCache::new();
-        cache.temp_dir = _temp_dir_keep;
-        // Concurrent windows opening the same file must not drop an existing extraction.
-        cache_guard.entry(epub_path).or_insert(cache);
+        // 已缓存的书不重新解压，但要登记本次调用方的持有权：
+        // 否则先开的窗口关掉时会把后开窗口正在用的解压目录一起删掉
+        let cache = cache_guard.entry(epub_path).or_insert_with(|| {
+            let mut fresh = EpubCache::new();
+            fresh.temp_dir = _temp_dir_keep.take();
+            fresh
+        });
+        cache.holders.insert(holder);
     }
 
     Ok(build_tree(&all_files))

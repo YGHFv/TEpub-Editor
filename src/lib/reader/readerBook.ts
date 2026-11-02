@@ -6,6 +6,7 @@
  */
 import { platform } from "$lib/platform";
 import { t } from "$lib/i18n.svelte";
+import { acquireEpub, releaseEpub } from "$lib/epubCache";
 import {
   parseContainerRootfilePath,
   parseNavDocument,
@@ -132,10 +133,25 @@ async function prepareBook(sourcePath: string): Promise<string> {
 export async function openReaderBook(
   sourcePath: string,
   onStage: (message: string) => void,
+  holder: string,
 ): Promise<ReaderBook> {
   onStage("正在解压 EPUB…");
   const epubPath = await prepareBook(sourcePath);
-  const tree = await platform.invoke<FileNode[]>("extract_epub", { epubPath });
+  const tree = await acquireEpub<FileNode[]>(epubPath, holder);
+  try {
+    return await buildReaderBook(epubPath, tree, onStage);
+  } catch (error) {
+    // 拿到了解压缓存但后续解析失败：这里释放掉，否则页面拿不到 book 就没人归还持有权
+    releaseEpub(epubPath, holder);
+    throw error;
+  }
+}
+
+async function buildReaderBook(
+  epubPath: string,
+  tree: FileNode[],
+  onStage: (message: string) => void,
+): Promise<ReaderBook> {
   const sizes = new Map<string, number>();
   collectSizes(tree, sizes);
   const io = createIo(epubPath);
