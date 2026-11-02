@@ -44,20 +44,20 @@ export interface ReaderBook {
   io: ChapterIo;
 }
 
-interface FileNode {
+export interface FileNode {
   path: string;
   size?: number;
   children?: FileNode[];
 }
 
-function collectSizes(nodes: FileNode[], sizes: Map<string, number>) {
+export function collectSizes(nodes: FileNode[], sizes: Map<string, number>) {
   for (const node of nodes) {
     if (node.children) collectSizes(node.children, sizes);
     else if (node.size) sizes.set(node.path, node.size);
   }
 }
 
-function buildToc(
+export function buildToc(
   items: WebEpubNavItem[],
   spinePaths: string[],
   titles: Map<string, string>,

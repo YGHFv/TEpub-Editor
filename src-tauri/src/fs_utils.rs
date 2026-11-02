@@ -59,8 +59,21 @@ pub(crate) fn lock_epub_cache(
         .map_err(|_| "EPUB 缓存已被中毒，无法访问".to_string())
 }
 
+/// 读进内存的 EPUB 体积上限：read_epub_bytes 会把整个文件缓冲到内存（解密密文分支
+/// 还要再翻一倍），超大文件会 OOM。真书上 GB 级已极罕见，2 GB 足够宽松。
+pub(crate) const MAX_EPUB_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
 /// 读取 EPUB 文件字节，统一错误消息。
 pub(crate) fn read_epub_bytes(source: &Path) -> Result<Vec<u8>, String> {
+    let size = fs::metadata(source)
+        .map_err(|e| format!("读取 EPUB 失败: {}", e))?
+        .len();
+    if size > MAX_EPUB_FILE_BYTES {
+        return Err(format!(
+            "EPUB 文件超过上限（{} GB），已拒绝",
+            MAX_EPUB_FILE_BYTES / (1024 * 1024 * 1024)
+        ));
+    }
     fs::read(source).map_err(|e| format!("读取 EPUB 失败: {}", e))
 }
 

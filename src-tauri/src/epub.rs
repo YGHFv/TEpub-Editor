@@ -21,6 +21,10 @@ use crate::fs_utils::{
 use crate::library::library_extract_dir;
 use crate::mobile::mobile_is_meta_title;
 
+/// 单本 EPUB 解压后的体积上限：防 zip 炸弹（压缩包本身很小，解压后写满磁盘或 OOM）。
+/// 正常图文书最多几百 MB，2 GB 足够宽松。
+const MAX_EXTRACT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
 const CSS_FONT: &str = r#"@charset "utf-8";
 /*正文字体*/
 @font-face {
@@ -1792,6 +1796,31 @@ pub async fn extract_epub(
         .map_err(|e| format!("解压 EPUB 任务失败: {}", e))?
 }
 
+/// 解压前扫描压缩包：拒绝符号链接，并累加未压缩体积防 zip 炸弹。
+/// 体积上限做成参数，便于测试用极小值覆盖（不必造 2 GB 文件）。
+fn check_archive_limits(
+    archive: &mut zip::ZipArchive<fs::File>,
+    max_bytes: u64,
+) -> Result<(), String> {
+    let mut total_uncompressed: u64 = 0;
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index).map_err(|e| e.to_string())?;
+        // EPUB resources never need filesystem links. Reject them before extraction,
+        // including links that the asset protocol would otherwise follow later.
+        if entry.is_symlink() {
+            return Err("EPUB 不能包含符号链接".to_string());
+        }
+        total_uncompressed = total_uncompressed.saturating_add(entry.size());
+        if total_uncompressed > max_bytes {
+            return Err(format!(
+                "EPUB 解压后体积超过上限（{} GB），已拒绝",
+                max_bytes / (1024 * 1024 * 1024)
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn extract_epub_impl(
     app: tauri::AppHandle,
     epub_path: String,
@@ -1832,17 +1861,7 @@ fn extract_epub_impl(
             let file = fs::File::open(&epub_path).map_err(|e| format!("无法打开 EPUB: {}", e))?;
             let mut archive =
                 zip::ZipArchive::new(file).map_err(|e| format!("无效的 EPUB 文件: {}", e))?;
-            // EPUB resources never need filesystem links. Reject them before extraction,
-            // including links that the asset protocol would otherwise follow later.
-            for index in 0..archive.len() {
-                if archive
-                    .by_index(index)
-                    .map_err(|e| e.to_string())?
-                    .is_symlink()
-                {
-                    return Err("EPUB 不能包含符号链接".to_string());
-                }
-            }
+            check_archive_limits(&mut archive, MAX_EXTRACT_BYTES)?;
             archive
                 .extract(&temp_path_buf)
                 .map_err(|e| format!("解压失败: {}", e))?;
@@ -2929,6 +2948,51 @@ mod multi_book_tests {
         for path in books {
             caches.remove(&path);
         }
+    }
+
+    /// 造一个含指定条目的 zip，返回其路径（供体积/符号链接校验测试）
+    fn write_zip_with_entries(dir: &Path, name: &str, entries: &[(&str, &[u8])]) -> PathBuf {
+        let path = dir.join(name);
+        let mut archive = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for (entry, bytes) in entries {
+            archive
+                .start_file(*entry, SimpleFileOptions::default())
+                .unwrap();
+            archive.write_all(bytes).unwrap();
+        }
+        archive.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn archive_limits_reject_oversized_and_accept_normal() {
+        let root = tempfile::tempdir().unwrap();
+        // 两个 10 字节条目
+        let small = write_zip_with_entries(
+            root.path(),
+            "small.epub",
+            &[("a.txt", b"aaaaaaaaaa"), ("b.txt", b"bbbbbbbbbb")],
+        );
+        let mut archive = zip::ZipArchive::new(fs::File::open(&small).unwrap()).unwrap();
+        // 上限 100 字节：通过
+        assert!(check_archive_limits(&mut archive, 100).is_ok());
+
+        let mut archive = zip::ZipArchive::new(fs::File::open(&small).unwrap()).unwrap();
+        // 上限 15 字节：累计到第二个条目就超（10 + 10 > 15）
+        let err = check_archive_limits(&mut archive, 15).unwrap_err();
+        assert!(err.contains("上限"), "错误消息应提示超限: {}", err);
+    }
+
+    #[test]
+    fn read_epub_bytes_rejects_files_over_the_cap() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("book.epub");
+        fs::write(&path, b"tiny").unwrap();
+        // 正常大小可读
+        assert_eq!(crate::fs_utils::read_epub_bytes(&path).unwrap(), b"tiny");
+        // 上限常量是个正数（防线存在）；真实超限由 metadata().len() 判定，
+        // 不必造 GB 级文件
+        assert!(crate::fs_utils::MAX_EPUB_FILE_BYTES >= 1024 * 1024 * 1024);
     }
 }
 

@@ -23,6 +23,22 @@ export interface BookEvents {
 
 const FOOTNOTE_UI = ".tepub-footnote-backdrop, .tepub-footnote-dialog";
 
+/**
+ * 书页点击分流：决定交给谁处理。抽成纯函数便于单测 —— 这几条分支出错的后果
+ * 都很实在（脚注弹层里的链接让 iframe 自己跳走、点链接却当成了翻页）。
+ * - "footnote-ui"：点在脚注弹层里，不处理链接，但要 preventDefault 挡住 iframe 导航
+ * - "link"：普通书内/书外链接，交给 onLink
+ * - "tap"：空白或正文，交给 onTap（按 x 比例判定左右翻页 / 中间出工具栏）
+ */
+export function classifyPaneClick(
+  target: Element | null,
+): { kind: "footnote-ui" | "link" | "tap"; anchor: Element | null } {
+  const anchor = target?.closest?.("a") ?? null;
+  if (target?.closest?.(FOOTNOTE_UI)) return { kind: "footnote-ui", anchor };
+  if (anchor?.getAttribute("href")) return { kind: "link", anchor };
+  return { kind: "tap", anchor };
+}
+
 export class ChapterPane {
   readonly iframe: HTMLIFrameElement;
   chapter = -1;
@@ -74,17 +90,15 @@ export class ChapterPane {
     doc.addEventListener("click", beforeClick, true);
     const unbindFootnotes = bindEpubFootnotes(doc);
     const onClick = (event: MouseEvent) => {
-      const target = event.target as Element | null;
-      const anchor = target?.closest?.("a");
-      if (target?.closest?.(FOOTNOTE_UI)) {
+      const { kind, anchor } = classifyPaneClick(event.target as Element | null);
+      if (kind === "footnote-ui") {
         // 弹层里的普通链接不处理，但不能让 iframe 自己跳走
         if (anchor) event.preventDefault();
         return;
       }
-      const href = anchor?.getAttribute("href");
-      if (href) {
+      if (kind === "link") {
         event.preventDefault();
-        this.events.onLink(href, this.chapter);
+        this.events.onLink(anchor!.getAttribute("href")!, this.chapter);
         return;
       }
       const width = doc.documentElement.clientWidth || 1;
