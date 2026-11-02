@@ -285,7 +285,8 @@
     /** 刚跳转过来、用户还没动过：字体晚到重排后要回到这个位置 */
     let settlePlace: Place | null = null;
     let appDark = false;
-    let layoutDirtyWhileHidden = false;
+    /** 窗口尺寸变过、但当下算不了版式（还在加载 / 视图被隐藏）：等能算时补一次 */
+    let layoutDirty = false;
     let progressKey = "";
     let neighborsBusy = false;
     let navInFlight = 0;
@@ -747,7 +748,10 @@
         if (currentSpread + 1 < totalSpreads) {
             currentSpread += 1;
             applySpread();
-        } else if (currentChapterIdx + 1 < spine.length) {
+        } else if (navInFlight === 0 && currentChapterIdx + 1 < spine.length) {
+            // 跨章要等落地：currentChapterIdx 在 goToChapter 结束前还是旧值，
+            // 加载中连点会算出同一个目标章，第二次 ++navToken 把第一次作废 ——
+            // 落点就变得看缓存命中与否，不可预测。加载中直接忽略跨章输入。
             void goToChapter(currentChapterIdx + 1, { spread: 0 });
         }
     }
@@ -758,7 +762,7 @@
         if (currentSpread > 0) {
             currentSpread -= 1;
             applySpread();
-        } else if (currentChapterIdx > 0) {
+        } else if (navInFlight === 0 && currentChapterIdx > 0) {
             void goToChapter(currentChapterIdx - 1, { end: true });
         }
     }
@@ -952,6 +956,8 @@
             setLoadingMessage("渲染…");
             await tick();
             refreshLayout();
+            // 上面刚按当前尺寸量过，加载期间 ResizeObserver 记下的脏标记已经过期
+            layoutDirty = false;
             await goToChapter(
                 start.chapter,
                 start.fraction !== null
@@ -968,6 +974,12 @@
                 : String(error);
         } finally {
             loading = false;
+            // 加载期间（含 goToChapter 落地前）窗口尺寸变过：现在能算了，补一次版式。
+            // 视图若此刻被隐藏，留给激活回调补算（keepAliveView.isActive 分支）
+            if (layoutDirty && (!keepAliveView || keepAliveView.isActive())) {
+                layoutDirty = false;
+                void relayoutAll();
+            }
         }
     }
 
@@ -1246,16 +1258,23 @@
                 return;
             }
             // 隐藏期间窗口尺寸变了：补算一次版式
-            if (layoutDirtyWhileHidden) {
-                layoutDirtyWhileHidden = false;
+            if (layoutDirty) {
+                layoutDirty = false;
                 void relayoutAll();
             }
         });
 
         resizeObserver = new ResizeObserver(() => {
-            if (loading || !panes.length) return;
+            // 还没渲染出章节（首次观察、或正在加载）与视图隐藏时都算不了版式：
+            // 记下脏标记，等 goToChapter 落地 / 视图切回来再补算。
+            // 以前加载中直接 return 不记标记，加载期间拖窗口会让首屏按旧尺寸排版，
+            // 之后没人补算，得用户再动一次窗口或改字号才恢复。
+            if (!panes.length || loading) {
+                layoutDirty = true;
+                return;
+            }
             if (keepAliveView && !keepAliveView.isActive()) {
-                layoutDirtyWhileHidden = true;
+                layoutDirty = true;
                 return;
             }
             if (resizeFrame) cancelAnimationFrame(resizeFrame);
