@@ -75,11 +75,7 @@ describe("buildToc", () => {
   it("falls back to a placeholder for empty labels and recurses into children", () => {
     const titles = new Map<string, string>();
     const toc = buildToc(
-      [
-        nav("", "", "", [
-          nav("子節", "ch2.xhtml", "OEBPS/ch2.xhtml"),
-        ]),
-      ],
+      [nav("", "", "", [nav("子節", "ch2.xhtml", "OEBPS/ch2.xhtml")])],
       spine,
       titles,
     );
