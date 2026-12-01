@@ -50,15 +50,19 @@ fn restore_primary_window(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut context = tauri::generate_context!();
+    let context = tauri::generate_context!();
     // Hide before native creation, including macOS/Linux config overrides.
     // The first frontend paint reveals main after syncing saved preferences.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    for window in &mut context.config_mut().app.windows {
-        if window.label == "main" {
-            window.visible = false;
+    let context = {
+        let mut context = context;
+        for window in &mut context.config_mut().app.windows {
+            if window.label == "main" {
+                window.visible = false;
+            }
         }
-    }
+        context
+    };
     let builder = tauri::Builder::default().manage(app::LaunchRequests::default());
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder

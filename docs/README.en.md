@@ -3,7 +3,7 @@
 [简体中文](../README.md) | [繁體中文](README.zh-TW.md) | **English**
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue)
-![Version](https://img.shields.io/badge/Version-1.4.0-orange)
+![Version](https://img.shields.io/badge/Version-1.4.1-orange)
 ![Stack](https://img.shields.io/badge/Stack-Tauri%202%20%2B%20Svelte%205%20%2B%20Rust-00a7d0)
 ![Languages](https://img.shields.io/badge/Languages-Simplified%20Chinese%20%7C%20Traditional%20Chinese%20%7C%20English-green)
 

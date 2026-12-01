@@ -1,9 +1,3 @@
 include ':app'
 
 apply from: 'tauri.settings.gradle'
-
-// Kotlin 1.9's incremental cache cannot relativize Cargo registry sources on
-// another Windows drive. Set the plugin property before projects are configured.
-if (project(':tauri-android').projectDir.toPath().root != settingsDir.toPath().root) {
-    gradle.startParameter.projectProperties += ['kotlin.incremental': 'false']
-}

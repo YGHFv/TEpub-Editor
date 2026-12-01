@@ -51,17 +51,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # pnpm 必须先于 setup-node：setup-node 的 cache: pnpm 要 shell out
       # `pnpm store path`，pnpm 还没装时缓存会静默失效。
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         name: Install pnpm
         with:
           run_install: false
 
       - name: setup node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
@@ -163,7 +163,7 @@ jobs:
       release_id: ${{ steps.release.outputs.release_id }}
       tag: ${{ steps.release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: ensure draft release exists
         id: release
@@ -248,15 +248,15 @@ jobs:
     # 偏紧，超时又算腿失败、只留下一份残缺的 draft。
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         name: Install pnpm
         with:
           run_install: false
 
       - name: setup node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
@@ -327,7 +327,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # 90 分钟的构建 + 签名之后再发现没有 tag，代价太大。先断言。
       - name: assert release tag
@@ -340,19 +340,19 @@ jobs:
             exit 1
           fi
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         name: Install pnpm
         with:
           run_install: false
 
       - name: setup node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
 
       - name: setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -449,9 +449,13 @@ jobs:
       - name: initialize Android project
         run: pnpm tauri android init --ci --skip-targets-install
 
-      # tauri android init 只渲染模板，不会生成图标，模板里是 Tauri 默认
-      # logo；而 gen/android 不在版本库里。少了这一步，发出去的 APK 图标
-      # 是别人的。
+      # CLI 升级会覆盖 BuildTask，却保留旧 RustPlugin；两者必须一起更新。
+      # 在编译前发现模板漂移，避免到 Gradle 阶段才报缺少任务输入。
+      - name: verify Android build task templates
+        run: git diff --exit-code -- src-tauri/gen/android/buildSrc
+
+      # gen/android 已纳入版本控制；仍从统一图标源同步，避免 Android
+      # launcher 图标与桌面端使用的品牌资源漂移。
       - name: sync Android launcher icons
         shell: bash
         run: |
@@ -460,7 +464,7 @@ jobs:
       # 放在 init 之后：wrapper 的 gradle-wrapper.properties 由 init 生成，
       # 前面的步骤拿不到它做 hash。
       - name: cache gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -470,7 +474,8 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: build Android release APK
-        run: pnpm tauri android build --target ${{ env.ANDROID_BUILD_ARCH }} --apk true --aab false
+        # --apk / --aab 是开关，不接受 true/false；只传 --apk 即只产出 APK。
+        run: pnpm tauri android build --target ${{ env.ANDROID_BUILD_ARCH }} --apk --ci
 
       - name: sign Android APK
         shell: bash
@@ -549,7 +554,7 @@ jobs:
           echo "APK 签名：$SIGNING" >> "$GITHUB_STEP_SUMMARY"
 
       - name: upload Android APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: TEpub-Editor-android-arm64-release-signed
           path: src-tauri/gen/android/app/build/outputs/apk/universal/release/TEpub-Editor-android-arm64-release-signed.apk

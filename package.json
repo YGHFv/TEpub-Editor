@@ -1,14 +1,14 @@
 {
   "name": "tepub-editor",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "vite dev",
     "dev:web": "vite dev --mode web --host 127.0.0.1 --port 5233 --strictPort",
-    "build": "vite build",
-    "build:web": "vite build --mode web",
+    "build": "svelte-kit sync && vite build",
+    "build:web": "svelte-kit sync && vite build --mode web",
     "serve:web": "node server/web-server.mjs",
     "preview": "vite preview",
     "preview:web": "vite preview --host 127.0.0.1 --port 4173",

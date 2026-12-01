@@ -1,6 +1,8 @@
 //! Native startup appearance. Only these two non-sensitive preferences are mirrored.
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path, sync::Mutex};
+#[cfg(any(test, not(any(target_os = "android", target_os = "ios"))))]
+use std::path::Path;
+use std::{fs, sync::Mutex};
 use tauri::{utils::config::Color, Manager};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -52,6 +54,7 @@ impl Appearance {
     }
 }
 
+#[cfg(any(test, not(any(target_os = "android", target_os = "ios"))))]
 fn read(path: &Path) -> Appearance {
     fs::read(path)
         .ok()
@@ -59,6 +62,7 @@ fn read(path: &Path) -> Appearance {
         .unwrap_or_default()
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn load(app: &tauri::AppHandle) -> Appearance {
     app.path()
         .app_config_dir()
