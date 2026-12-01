@@ -7,6 +7,7 @@ import {
   isUiLanguagePreference,
   type UiLanguagePreference,
 } from "$lib/i18n.svelte";
+import { syncNativeAppearance } from "$lib/nativeAppearance";
 
 export type UiTheme = "light" | "dark" | "system";
 export type UiPalette = "warm" | "classic";
@@ -405,7 +406,7 @@ export function usesMultiWindow() {
 
 /** 各配色与深浅主题下的窗口/画布底色，供首帧、系统栏与二级窗口同步使用。
  *  必须与 app.css 的 --color-canvas、app.html 的 PALETTE_CANVAS 同步。
- *  Rust 启动底色与安卓静态 splash_background 只能使用默认 warm 配色。 */
+ *  同时保持 Rust appearance.rs 与 Android Appearance.kt 的色表一致。 */
 export const PALETTE_CANVAS_COLORS: Record<
   UiPalette,
   Record<EffectiveTheme, string>
@@ -461,8 +462,7 @@ function applyResolvedTheme() {
   // app.html 的内联脚本在首帧前就设过内联底色；这里接管后要撤掉，
   // 否则以后切回浅色时那层内联深色还压在上面（内联样式优先级高于 app.css）
   document.documentElement.style.removeProperty("background");
-  syncAndroidSystemBars(resolved === "dark");
-  void syncNativeWindowTheme(resolved);
+  void syncNativeAppearance(activeThemePreference, activePalette);
   if (changed) {
     window.dispatchEvent(
       new CustomEvent(THEME_RESOLVED_EVENT, { detail: resolved }),
@@ -498,61 +498,4 @@ export function applyAppearance(theme: UiTheme, palette: UiPalette) {
   activePalette = isUiPalette(palette) ? palette : "warm";
   ensureSystemThemeListener();
   applyResolvedTheme();
-}
-
-/**
- * Android WebView 的系统栏是原生绘制的，CSS 的 data-theme 管不到图标颜色。
- * MainActivity 通过 addJavascriptInterface 暴露这个很小的桥；非 Android
- * 环境没有对象时直接跳过。首次调用可能早于 WebView 注入，稍后再补一次。
- */
-function syncAndroidSystemBars(dark: boolean) {
-  if (typeof window === "undefined") return;
-  const bridge = (
-    window as Window & {
-      TepubAndroid?: { setDarkMode?: (value: boolean) => void };
-    }
-  ).TepubAndroid;
-  if (typeof bridge?.setDarkMode === "function") {
-    try {
-      bridge.setDarkMode(dark);
-      return;
-    } catch {
-      // 原生侧异常不应影响主题切换
-    }
-  }
-  window.setTimeout(() => {
-    const retry = (
-      window as Window & {
-        TepubAndroid?: { setDarkMode?: (value: boolean) => void };
-      }
-    ).TepubAndroid;
-    try {
-      // 定时器触发时重新解析当前偏好。连续快速切换主题时，较早排下的
-      // 重试不能拿着旧值把刚刚生效的系统栏图标颜色覆盖回去。
-      retry?.setDarkMode?.(resolveUiTheme(activeThemePreference) === "dark");
-    } catch {
-      // Ignore: web builds never expose the bridge.
-    }
-  }, 250);
-}
-
-/**
- * Tauri 窗口的标题栏由系统绘制，跟 CSS 主题无关。
- * 切到深色时要显式告诉 WebView2/AppKit，否则顶部标题行永远是浅色
- * （截图里深色界面顶着一整条白条就是这个原因）。
- */
-async function syncNativeWindowTheme(theme: EffectiveTheme) {
-  try {
-    // 动态 import：web 构建里不该把 tauri 模块带进来
-    const { isTauriRuntime } = await import("$lib/webAccount");
-    if (!isTauriRuntime()) return;
-    const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    const win = getCurrentWindow();
-    await win.setTheme(theme);
-    // 原生标题栏重绘有一帧延迟，同帧再刷一次背景色兜底
-    await win.setBackgroundColor?.(canvasColor(theme, activePalette));
-  } catch (error) {
-    // 权限未授予或不是 Tauri 运行时：只影响标题栏配色，不阻断主题切换
-    console.warn("同步原生窗口主题失败:", error);
-  }
 }

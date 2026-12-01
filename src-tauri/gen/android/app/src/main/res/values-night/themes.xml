@@ -11,15 +11,16 @@
     </style>
 
     <style name="Theme.tepub_editor.Starting" parent="Theme.SplashScreen">
-        <item name="android:windowBackground">@color/splash_background</item>
-        <item name="android:colorBackground">@color/splash_background</item>
-        <item name="android:statusBarColor">@color/splash_background</item>
-        <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowDisablePreview">@bool/disable_launch_preview</item>
+        <item name="android:windowBackground">?attr/windowSplashScreenBackground</item>
+        <item name="android:colorBackground">?attr/windowSplashScreenBackground</item>
+        <item name="android:statusBarColor">?attr/windowSplashScreenBackground</item>
+        <item name="android:navigationBarColor">?attr/windowSplashScreenBackground</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/splash_background</item>
+        <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="postSplashScreenTheme">@style/Theme.tepub_editor</item>
     </style>

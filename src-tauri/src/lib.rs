@@ -5,11 +5,11 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    utils::config::Color,
     Emitter, Manager, WindowEvent,
 };
 mod ai;
 mod app;
+mod appearance;
 mod epub;
 mod font;
 mod fs_utils;
@@ -20,24 +20,17 @@ mod templates;
 mod toolbox;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-fn apply_startup_background(window: &tauri::WebviewWindow) {
-    // 首帧原生底色与前端 PALETTE_CANVAS_COLORS.warm 保持一致。
-    // Rust 读不到 localStorage：此处按系统主题使用默认暖灰；显式深浅色或
-    // classic 偏好由 app.html 首帧接管，再由 applyAppearance 同步原生底色。
-    // WebView 启动前仍可能短暂露出暖灰，安卓静态 splash 也有相同边界。
-    const CANVAS_LIGHT: Color = Color(0xf4, 0xf2, 0xef, 255);
-    const CANVAS_DARK: Color = Color(0x1b, 0x1a, 0x18, 255);
-    let dark = window
-        .theme()
-        .map(|theme| theme == tauri::Theme::Dark)
-        .unwrap_or(false);
-    let _ = window.set_background_color(Some(if dark { CANVAS_DARK } else { CANVAS_LIGHT }));
-}
-
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn restore_primary_window(app: &tauri::AppHandle) {
     for label in ["toolbox", "main"] {
         if let Some(window) = app.get_webview_window(label) {
+            if label == "main"
+                && !app
+                    .state::<appearance::desktop::StartupWindow>()
+                    .0
+                    .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                return;
+            }
             let _ = window.show();
             let _ = window.unminimize();
             let _ = window.set_focus();
@@ -45,33 +38,39 @@ fn restore_primary_window(app: &tauri::AppHandle) {
         }
     }
 
-    if let Ok(window) =
-        tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-            .title("TEpub Editor")
-            .inner_size(1200.0, 740.0)
-            .min_inner_size(1200.0, 740.0)
-            .center()
-            .visible(false)
-            .build()
-    {
-        apply_startup_background(&window);
-        let _ = window.show();
-        let _ = window.set_focus();
+    // Reuse platform-specific chrome and startup visibility from the main config.
+    if let Some(config) = app.config().app.windows.iter().find(|w| w.label == "main") {
+        if let Ok(builder) = tauri::WebviewWindowBuilder::from_config(app, config) {
+            if let Ok(window) = builder.visible(false).build() {
+                appearance::desktop::prepare(&window);
+            }
+        }
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // Hide before native creation, including macOS/Linux config overrides.
+    // The first frontend paint reveals main after syncing saved preferences.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    for window in &mut context.config_mut().app.windows {
+        if window.label == "main" {
+            window.visible = false;
+        }
+    }
     let builder = tauri::Builder::default().manage(app::LaunchRequests::default());
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-        if app.state::<app::LaunchRequests>().enqueue(&args, &cwd) {
-            // Only the main layout dispatches file requests; child windows must not replay them.
-            let _ = app.emit_to("main", "tepub-launch-requested", ());
-        } else {
-            restore_primary_window(app);
-        }
-    }));
+    let builder = builder
+        .manage(appearance::desktop::StartupWindow::default())
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if app.state::<app::LaunchRequests>().enqueue(&args, &cwd) {
+                // Only the main layout dispatches file requests; child windows must not replay them.
+                let _ = app.emit_to("main", "tepub-launch-requested", ());
+            } else {
+                restore_primary_window(app);
+            }
+        }));
 
     builder
         .plugin(tauri_plugin_opener::init())
@@ -84,7 +83,7 @@ pub fn run() {
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
                 for window in app.webview_windows().values() {
-                    apply_startup_background(window);
+                    appearance::desktop::prepare(window);
                 }
                 let show_item = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
                 let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
@@ -140,6 +139,8 @@ pub fn run() {
             let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
+            appearance::sync_window_appearance,
+            appearance::show_main_window,
             app::read_text_file,
             app::save_text_file,
             app::read_binary_file,
@@ -232,6 +233,6 @@ pub fn run() {
             library::update_book_metadata,
             library::update_book_cover
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

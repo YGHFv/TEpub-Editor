@@ -117,6 +117,9 @@ jobs:
       - name: run svelte-check
         run: pnpm check
 
+      - name: verify Tauri dependency compatibility
+        run: pnpm check:tauri
+
       - name: run frontend tests
         run: pnpm test
 

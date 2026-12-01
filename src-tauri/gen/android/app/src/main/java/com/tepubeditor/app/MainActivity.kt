@@ -10,50 +10,64 @@ import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
-import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import java.util.Locale
 
 class MainActivity : TauriActivity() {
   private var webView: WebView? = null
+  private var appearance = Appearance()
+  private val appearancePrefs by lazy {
+    getSharedPreferences("appearance", MODE_PRIVATE)
+  }
+
+  private fun systemDark() = resources.configuration.uiMode and
+    Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+  private fun startingTheme(value: Appearance): Int = when (value.palette to value.theme) {
+    "classic" to "light" -> R.style.Theme_tepub_editor_Starting_ClassicLight
+    "classic" to "dark" -> R.style.Theme_tepub_editor_Starting_ClassicDark
+    "classic" to "system" -> R.style.Theme_tepub_editor_Starting_ClassicSystem
+    "warm" to "light" -> R.style.Theme_tepub_editor_Starting_WarmLight
+    "warm" to "dark" -> R.style.Theme_tepub_editor_Starting_WarmDark
+    else -> R.style.Theme_tepub_editor_Starting
+  }
 
   @Volatile
   private var safeAreaInsetsJson =
     "{\"top\":24,\"bottom\":0,\"left\":0,\"right\":0}"
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    appearance = Appearance.normalized(
+      appearancePrefs.getString("theme", "system"),
+      appearancePrefs.getString("palette", "warm"),
+    )
+    setTheme(startingTheme(appearance))
     installSplashScreen()
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    applySystemBars(resources.configuration.uiMode and
-      android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-      android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    applySystemBars(appearance.isDark(systemDark()), appearance.color(systemDark()))
   }
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     this.webView = webView
-    webView.setBackgroundColor(
-      ContextCompat.getColor(this, R.color.splash_background),
-    )
+    webView.setBackgroundColor(appearance.color(systemDark()))
     webView.addJavascriptInterface(SystemBarsBridge(), "TepubAndroid")
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
-    applySystemBars(
-      newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-        Configuration.UI_MODE_NIGHT_YES,
-    )
+    applySystemBars(appearance.isDark(systemDark()), appearance.color(systemDark()))
   }
 
-  private fun applySystemBars(dark: Boolean) {
+  private fun applySystemBars(dark: Boolean, background: Int) {
     runOnUiThread {
       WindowCompat.setDecorFitsSystemWindows(window, false)
       window.setBackgroundDrawable(
-        ColorDrawable(ContextCompat.getColor(this, R.color.splash_background)),
+        ColorDrawable(background),
       )
+      webView?.setBackgroundColor(background)
       window.setLayout(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
@@ -142,7 +156,27 @@ class MainActivity : TauriActivity() {
   private inner class SystemBarsBridge {
     @JavascriptInterface
     fun setDarkMode(dark: Boolean) {
-      applySystemBars(dark)
+      applySystemBars(dark, appearance.color(dark))
+    }
+
+    @JavascriptInterface
+    fun setAppearance(theme: String, palette: String) {
+      val next = Appearance.normalized(theme, palette)
+      runOnUiThread {
+        if (appearance != next) {
+          appearance = next
+          appearancePrefs.edit()
+            .putString("theme", next.theme)
+            .putString("palette", next.palette)
+            .apply()
+        }
+        // Android 12+ persists this theme in the OS for the next cold launch,
+        // before our process starts. System variants use values-night resources.
+        if (Build.VERSION.SDK_INT >= 31) {
+          splashScreen.setSplashScreenTheme(startingTheme(next))
+        }
+        applySystemBars(next.isDark(systemDark()), next.color(systemDark()))
+      }
     }
 
     @JavascriptInterface

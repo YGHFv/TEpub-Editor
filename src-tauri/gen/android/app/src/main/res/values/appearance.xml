@@ -1,0 +1,29 @@
+<resources>
+    <!-- Android <12 cannot persist a custom launch theme before process creation.
+         Skip its static preview; Activity/WebView paint the saved color directly. -->
+    <bool name="disable_launch_preview">true</bool>
+    <color name="classic_splash_background">#FFEEF4F8</color>
+    <style name="Theme.tepub_editor.Starting.WarmLight">
+        <item name="windowSplashScreenBackground">#FFF4F2EF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.tepub_editor.Starting.WarmDark">
+        <item name="windowSplashScreenBackground">#FF1B1A18</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.tepub_editor.Starting.ClassicLight">
+        <item name="windowSplashScreenBackground">#FFEEF4F8</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.tepub_editor.Starting.ClassicDark">
+        <item name="windowSplashScreenBackground">#FF191E26</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.tepub_editor.Starting.ClassicSystem">
+        <item name="windowSplashScreenBackground">@color/classic_splash_background</item>
+    </style>
+</resources>

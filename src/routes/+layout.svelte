@@ -2,6 +2,7 @@
     import { onMount, type Snippet } from "svelte";
     import { afterNavigate, goto } from "$app/navigation";
     import { applyAppearance, loadAppSettings } from "$lib/appSettings";
+    import { showWindowAfterAppearance } from "$lib/nativeAppearance";
     import { initializeI18n, t } from "$lib/i18n.svelte";
     import { applyClientProfile, phoneDevice } from "$lib/clientProfile";
     import { platform } from "$lib/platform";
@@ -224,6 +225,7 @@
         applyAppearance(initialSettings.uiTheme, initialSettings.uiPalette);
         initializeI18n(initialSettings.uiLanguage);
         const cleanupClientProfile = applyClientProfile();
+        void showWindowAfterAppearance();
         const refreshTheme = () => {
             const settings = loadAppSettings();
             applyAppearance(settings.uiTheme, settings.uiPalette);

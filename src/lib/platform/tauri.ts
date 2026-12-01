@@ -241,7 +241,7 @@ export function createTauriPlatform(): PlatformAdapter {
             : {};
       const win = new WebviewWindow(label, {
         url,
-        theme,
+        theme: settings.uiTheme === "system" ? undefined : theme,
         backgroundColor: canvasColor(theme, settings.uiPalette),
         ...chromeOptions,
         ...(options as any),
