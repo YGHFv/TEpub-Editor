@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS build
+# Vite emits architecture-independent static files. Build on the host so pnpm
+# and native build tools do not run under QEMU when producing the ARM64 image.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 
 WORKDIR /app
 
