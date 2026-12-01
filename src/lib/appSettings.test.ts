@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  applyAppearance,
   applyTheme,
   DEFAULT_APP_SETTINGS,
   isPreviewScrollbarEnabled,
@@ -11,6 +12,15 @@ import {
   THEME_RESOLVED_EVENT,
   usesMultiWindow,
 } from "./appSettings";
+
+afterEach(() => {
+  applyAppearance("system", "warm");
+  document.documentElement.removeAttribute("data-palette");
+  document.documentElement.removeAttribute("data-theme");
+  document.documentElement.removeAttribute("data-theme-preference");
+  document.documentElement.removeAttribute("style");
+  document.querySelector('meta[name="theme-color"]')?.remove();
+});
 
 describe("app settings persistence", () => {
   afterEach(() => {
@@ -24,17 +34,75 @@ describe("app settings persistence", () => {
     const saved = saveAppSettings({
       ...initial,
       uiTheme: "dark",
+      uiPalette: "classic",
       uiLanguage: "zh-TW",
       closeToolboxOnToolOpen: false,
       txtEditorCloseAction: "exit",
     });
     const loaded = loadAppSettings();
     expect(loaded.uiTheme).toBe("dark");
+    expect(loaded.uiPalette).toBe("classic");
     expect(loaded.uiLanguage).toBe("zh-TW");
     expect(loaded.closeToolboxOnToolOpen).toBe(false);
     expect(loaded.txtEditorCloseAction).toBe("exit");
     expect(saved.aiProviders).toEqual(loaded.aiProviders);
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.dataset.palette).toBe("classic");
+  });
+});
+
+describe("interface palette", () => {
+  it("defaults missing and invalid stored palettes to warm", () => {
+    expect(DEFAULT_APP_SETTINGS.uiPalette).toBe("warm");
+    for (const uiPalette of [undefined, null, "blue", "dark", 1]) {
+      expect(normalizeAppSettings({ uiPalette }).uiPalette).toBe("warm");
+    }
+    // 历史 uiTheme 别名不能误当成新 uiPalette。
+    expect(normalizeAppSettings({ uiTheme: "classic" })).toMatchObject({
+      uiTheme: "light",
+      uiPalette: "warm",
+    });
+  });
+
+  it.each([
+    ["light", "warm", "#f4f2ef"],
+    ["dark", "warm", "#1b1a18"],
+    ["light", "classic", "#eef4f8"],
+    ["dark", "classic", "#191e26"],
+  ] as const)(
+    "applies %s / %s to the document and browser chrome",
+    (theme, palette, color) => {
+      const meta = document.createElement("meta");
+      meta.name = "theme-color";
+      document.head.append(meta);
+      document.documentElement.style.background = "red";
+
+      applyAppearance(theme, palette);
+
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      expect(document.documentElement.dataset.palette).toBe(palette);
+      expect(document.documentElement.style.colorScheme).toBe(theme);
+      expect(document.documentElement.style.background).toBe("");
+      expect(meta.content).toBe(color);
+    },
+  );
+
+  it("announces palette-only changes once and keeps the palette in applyTheme", () => {
+    applyAppearance("light", "warm");
+    const listener = vi.fn();
+    window.addEventListener(THEME_RESOLVED_EVENT, listener);
+    try {
+      applyAppearance("light", "classic");
+      applyAppearance("light", "classic");
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect((listener.mock.calls[0][0] as CustomEvent).detail).toBe("light");
+
+      applyTheme("dark");
+      expect(document.documentElement.dataset.palette).toBe("classic");
+      expect(document.documentElement.dataset.theme).toBe("dark");
+    } finally {
+      window.removeEventListener(THEME_RESOLVED_EVENT, listener);
+    }
   });
 });
 

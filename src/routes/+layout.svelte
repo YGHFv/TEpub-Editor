@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, type Snippet } from "svelte";
     import { afterNavigate, goto } from "$app/navigation";
-    import { applyTheme, loadAppSettings } from "$lib/appSettings";
+    import { applyAppearance, loadAppSettings } from "$lib/appSettings";
     import { initializeI18n, t } from "$lib/i18n.svelte";
     import { applyClientProfile, phoneDevice } from "$lib/clientProfile";
     import { platform } from "$lib/platform";
@@ -221,10 +221,13 @@
 
     onMount(() => {
         const initialSettings = loadAppSettings();
-        applyTheme(initialSettings.uiTheme);
+        applyAppearance(initialSettings.uiTheme, initialSettings.uiPalette);
         initializeI18n(initialSettings.uiLanguage);
         const cleanupClientProfile = applyClientProfile();
-        const refreshTheme = () => applyTheme(loadAppSettings().uiTheme);
+        const refreshTheme = () => {
+            const settings = loadAppSettings();
+            applyAppearance(settings.uiTheme, settings.uiPalette);
+        };
         const refreshLanguage = () =>
             initializeI18n(loadAppSettings().uiLanguage);
         const refreshTabs = () => (multiWindow = usesMultiWindow());

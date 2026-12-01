@@ -18,7 +18,7 @@
         webToolRoute,
     } from "$lib/webToolRoutes";
     import {
-        applyTheme,
+        applyAppearance,
         loadAppSettings,
         newAiProvider,
         providerToProofingConfig,
@@ -125,6 +125,14 @@
         { value: "dark", label: "深色" },
     ];
     $: themeOptions = THEME_OPTIONS.map((option) => ({
+        ...option,
+        label: t(option.label),
+    }));
+    const PALETTE_OPTIONS = [
+        { value: "warm", label: "暖灰" },
+        { value: "classic", label: "经典" },
+    ];
+    $: paletteOptions = PALETTE_OPTIONS.map((option) => ({
         ...option,
         label: t(option.label),
     }));
@@ -972,7 +980,7 @@
             }
             accountSession = getWebAccountSession();
             appSettings = loadAppSettings();
-            applyTheme(appSettings.uiTheme);
+            applyAppearance(appSettings.uiTheme, appSettings.uiPalette);
             initializeI18n(appSettings.uiLanguage);
             return;
         }
@@ -983,7 +991,7 @@
             initializeI18n(appSettings.uiLanguage);
         } catch {
             appSettings = loadAppSettings();
-            applyTheme(appSettings.uiTheme);
+            applyAppearance(appSettings.uiTheme, appSettings.uiPalette);
             initializeI18n(appSettings.uiLanguage);
         }
     }
@@ -1023,6 +1031,12 @@
         )
             return;
         appSettings.uiTheme = normalized as typeof appSettings.uiTheme;
+        saveGlobalSettings();
+    }
+
+    function setUiPalette(value: string) {
+        if (value !== "warm" && value !== "classic") return;
+        appSettings.uiPalette = value;
         saveGlobalSettings();
     }
 
@@ -1218,7 +1232,7 @@
             accountPassword = "";
             accountSession = getWebAccountSession();
             appSettings = loadAppSettings();
-            applyTheme(appSettings.uiTheme);
+            applyAppearance(appSettings.uiTheme, appSettings.uiPalette);
             initializeI18n(appSettings.uiLanguage);
         } catch (error) {
             accountMessage = String((error as Error)?.message || error);
@@ -1229,7 +1243,7 @@
         logoutWebAccount();
         accountSession = null;
         appSettings = loadAppSettings();
-        applyTheme(appSettings.uiTheme);
+        applyAppearance(appSettings.uiTheme, appSettings.uiPalette);
         initializeI18n(appSettings.uiLanguage);
         accountMessage = t("已退出登录，当前修改只保存在本次浏览器会话。");
     }
@@ -1480,6 +1494,15 @@
                             value={appSettings.uiTheme}
                             options={themeOptions}
                             on:change={(e) => setUiTheme(e.detail)}
+                        />
+                    </div>
+                    <div class="set-row">
+                        <span class="set-label">{t("配色方案")}</span>
+                        <CustomSelect
+                            className="set-control"
+                            value={appSettings.uiPalette}
+                            options={paletteOptions}
+                            on:change={(e) => setUiPalette(e.detail)}
                         />
                     </div>
                     <div class="set-row">

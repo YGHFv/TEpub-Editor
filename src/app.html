@@ -50,8 +50,17 @@
           } else {
             raw = parse(localStorage.getItem("app-settings"));
           }
+          // 与 appSettings.ts 的 PALETTE_CANVAS_COLORS 同步；首帧不能等模块加载。
+          var PALETTE_CANVAS = {
+            warm: { light: "#f4f2ef", dark: "#1b1a18" },
+            classic: { light: "#eef4f8", dark: "#191e26" },
+          };
+          var palette = raw && raw.uiPalette === "classic" ? "classic" : "warm";
           var preference =
-            raw && raw.uiTheme === "light"
+            raw &&
+            (raw.uiTheme === "light" ||
+              raw.uiTheme === "classic" ||
+              raw.uiTheme === "modern")
               ? "light"
               : raw && raw.uiTheme === "dark"
                 ? "dark"
@@ -70,7 +79,11 @@
           var language = languagePreference;
           if (languagePreference === "auto") {
             language = "en";
-            for (var languageIndex = 0; languageIndex < browserLanguages.length; languageIndex += 1) {
+            for (
+              var languageIndex = 0;
+              languageIndex < browserLanguages.length;
+              languageIndex += 1
+            ) {
               var browserLanguage = String(
                 browserLanguages[languageIndex] || "",
               )
@@ -110,24 +123,23 @@
             window.matchMedia("(prefers-color-scheme: dark)").matches
           );
           var effectiveTheme =
-            preference === "dark" ||
-            (preference === "system" && systemDark)
+            preference === "dark" || (preference === "system" && systemDark)
               ? "dark"
               : "light";
           document.documentElement.dataset.themePreference = preference;
           document.documentElement.dataset.theme = effectiveTheme;
+          document.documentElement.dataset.palette = palette;
           document.documentElement.style.colorScheme = effectiveTheme;
           var themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) {
             themeMeta.setAttribute(
               "content",
-              effectiveTheme === "dark" ? "#1b1a18" : "#f4f2ef",
+              PALETTE_CANVAS[palette][effectiveTheme],
             );
           }
-          if (effectiveTheme === "dark") {
-            // 内联背景色兜住样式表到达前的那一帧，颜色同 --color-canvas
-            document.documentElement.style.background = "#1b1a18";
-          }
+          // 内联背景色兜住样式表到达前的那一帧，颜色同 --color-canvas。
+          document.documentElement.style.background =
+            PALETTE_CANVAS[palette][effectiveTheme];
           // ---- 手机 / 桌面形态，必须在本帧就落到 <html> 上，
           // 否则手机用户会先看到一帧桌面布局再跳成手机布局。
           // 规则与 src/lib/clientProfile.ts 的 resolveClientLayout() 一一对应
@@ -165,10 +177,7 @@
           function applyNativeSafeArea() {
             try {
               var bridge = window.TepubAndroid;
-              if (
-                !bridge ||
-                typeof bridge.getSafeAreaInsets !== "function"
-              ) {
+              if (!bridge || typeof bridge.getSafeAreaInsets !== "function") {
                 return false;
               }
               var rawInsets = bridge.getSafeAreaInsets();
@@ -244,6 +253,16 @@
          要单独写一条，否则深色下首帧仍是 body 的浅色底 */
       :root[data-theme="dark"] body {
         background: #1b1a18;
+      }
+
+      :root[data-palette="classic"],
+      :root[data-palette="classic"] body {
+        background: #eef4f8;
+      }
+
+      :root[data-palette="classic"][data-theme="dark"],
+      :root[data-palette="classic"][data-theme="dark"] body {
+        background: #191e26;
       }
     </style>
     %sveltekit.head%

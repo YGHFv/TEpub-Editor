@@ -9,6 +9,7 @@ import {
 } from "$lib/i18n.svelte";
 
 export type UiTheme = "light" | "dark" | "system";
+export type UiPalette = "warm" | "classic";
 export type EffectiveTheme = "light" | "dark";
 export type AiProviderKind = "text" | "image";
 
@@ -47,6 +48,7 @@ export interface TxtAiProofingConfig {
 
 export interface GlobalAppSettings {
   uiTheme: UiTheme;
+  uiPalette: UiPalette;
   uiLanguage: UiLanguagePreference;
   assocEpubRead: boolean;
   assocEpubEdit: boolean;
@@ -107,6 +109,7 @@ export const DEFAULT_TOC_REGEX_RULES: TocRegexRule[] = [
 
 export const DEFAULT_APP_SETTINGS: GlobalAppSettings = {
   uiTheme: "system",
+  uiPalette: "warm",
   uiLanguage: "auto",
   assocEpubRead: false,
   assocEpubEdit: false,
@@ -230,6 +233,10 @@ function isUiTheme(value: unknown): value is UiTheme {
   return value === "light" || value === "dark" || value === "system";
 }
 
+function isUiPalette(value: unknown): value is UiPalette {
+  return value === "warm" || value === "classic";
+}
+
 function migrateUiTheme(value: unknown): UiTheme | null {
   if (value === "modern" || value === "classic") return "light";
   if (isUiTheme(value)) return value;
@@ -266,6 +273,9 @@ export function normalizeAppSettings(
     ...DEFAULT_APP_SETTINGS,
     ...raw,
     uiTheme: migrateUiTheme(raw.uiTheme) ?? DEFAULT_APP_SETTINGS.uiTheme,
+    uiPalette: isUiPalette(raw.uiPalette)
+      ? raw.uiPalette
+      : DEFAULT_APP_SETTINGS.uiPalette,
     uiLanguage: isUiLanguagePreference(raw.uiLanguage)
       ? raw.uiLanguage
       : DEFAULT_APP_SETTINGS.uiLanguage,
@@ -378,7 +388,7 @@ export function saveAppSettings(
   if (typeof localStorage !== "undefined") {
     writeScopedSettingsRaw(normalized);
   }
-  applyTheme(normalized.uiTheme);
+  applyAppearance(normalized.uiTheme, normalized.uiPalette);
   notifySettingsChanged();
   return normalized;
 }
@@ -393,16 +403,25 @@ export function usesMultiWindow() {
   return loadAppSettings().secondaryWindows === true;
 }
 
-/** 各实际主题下的窗口/画布底色，供 <meta theme-color> 与原生标题栏同步使用。
- *  必须与 app.css 的 --color-canvas、app.html 首帧底色、安卓 splash_background 一致 */
-export const THEME_CANVAS_COLORS: Record<EffectiveTheme, string> = {
-  light: "#f4f2ef",
-  dark: "#1b1a18",
+/** 各配色与深浅主题下的窗口/画布底色，供首帧、系统栏与二级窗口同步使用。
+ *  必须与 app.css 的 --color-canvas、app.html 的 PALETTE_CANVAS 同步。
+ *  Rust 启动底色与安卓静态 splash_background 只能使用默认 warm 配色。 */
+export const PALETTE_CANVAS_COLORS: Record<
+  UiPalette,
+  Record<EffectiveTheme, string>
+> = {
+  warm: { light: "#f4f2ef", dark: "#1b1a18" },
+  classic: { light: "#eef4f8", dark: "#191e26" },
 };
+
+export function canvasColor(theme: EffectiveTheme, palette: UiPalette): string {
+  return PALETTE_CANVAS_COLORS[palette][theme];
+}
 
 const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 export const THEME_RESOLVED_EVENT = "tepub-theme-resolved";
 let activeThemePreference: UiTheme = "system";
+let activePalette: UiPalette = "warm";
 let systemThemeMedia: MediaQueryList | null = null;
 let systemThemeListenerInstalled = false;
 
@@ -428,14 +447,17 @@ export function resolveUiTheme(
 function applyResolvedTheme() {
   if (typeof document === "undefined") return;
   const resolved = resolveUiTheme(activeThemePreference);
-  const changed = document.documentElement.dataset.theme !== resolved;
+  const changed =
+    document.documentElement.dataset.theme !== resolved ||
+    document.documentElement.dataset.palette !== activePalette;
   document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.dataset.palette = activePalette;
   document.documentElement.dataset.themePreference = activeThemePreference;
   // color-scheme 让原生控件（滚动条、下拉、表单）一起跟着切，
   // 否则深色皮肤下 WebView 仍按浅色画默认控件
   document.documentElement.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", THEME_CANVAS_COLORS[resolved]);
+  if (meta) meta.setAttribute("content", canvasColor(resolved, activePalette));
   // app.html 的内联脚本在首帧前就设过内联底色；这里接管后要撤掉，
   // 否则以后切回浅色时那层内联深色还压在上面（内联样式优先级高于 app.css）
   document.documentElement.style.removeProperty("background");
@@ -468,7 +490,12 @@ function ensureSystemThemeListener() {
 }
 
 export function applyTheme(theme: UiTheme) {
+  applyAppearance(theme, activePalette);
+}
+
+export function applyAppearance(theme: UiTheme, palette: UiPalette) {
   activeThemePreference = migrateUiTheme(theme) ?? "system";
+  activePalette = isUiPalette(palette) ? palette : "warm";
   ensureSystemThemeListener();
   applyResolvedTheme();
 }
@@ -480,9 +507,11 @@ export function applyTheme(theme: UiTheme) {
  */
 function syncAndroidSystemBars(dark: boolean) {
   if (typeof window === "undefined") return;
-  const bridge = (window as Window & {
-    TepubAndroid?: { setDarkMode?: (value: boolean) => void };
-  }).TepubAndroid;
+  const bridge = (
+    window as Window & {
+      TepubAndroid?: { setDarkMode?: (value: boolean) => void };
+    }
+  ).TepubAndroid;
   if (typeof bridge?.setDarkMode === "function") {
     try {
       bridge.setDarkMode(dark);
@@ -492,9 +521,11 @@ function syncAndroidSystemBars(dark: boolean) {
     }
   }
   window.setTimeout(() => {
-    const retry = (window as Window & {
-      TepubAndroid?: { setDarkMode?: (value: boolean) => void };
-    }).TepubAndroid;
+    const retry = (
+      window as Window & {
+        TepubAndroid?: { setDarkMode?: (value: boolean) => void };
+      }
+    ).TepubAndroid;
     try {
       // 定时器触发时重新解析当前偏好。连续快速切换主题时，较早排下的
       // 重试不能拿着旧值把刚刚生效的系统栏图标颜色覆盖回去。
@@ -519,7 +550,7 @@ async function syncNativeWindowTheme(theme: EffectiveTheme) {
     const win = getCurrentWindow();
     await win.setTheme(theme);
     // 原生标题栏重绘有一帧延迟，同帧再刷一次背景色兜底
-    await win.setBackgroundColor?.(THEME_CANVAS_COLORS[theme]);
+    await win.setBackgroundColor?.(canvasColor(theme, activePalette));
   } catch (error) {
     // 权限未授予或不是 Tauri 运行时：只影响标题栏配色，不阻断主题切换
     console.warn("同步原生窗口主题失败:", error);

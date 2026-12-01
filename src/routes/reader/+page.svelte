@@ -300,6 +300,7 @@
     /** 刚跳转过来、用户还没动过：字体晚到重排后要回到这个位置 */
     let settlePlace: Place | null = null;
     let appDark = false;
+    let appPalette = loadAppSettings().uiPalette;
     /** 窗口尺寸变过、但当下算不了版式（还在加载 / 视图被隐藏）：等能算时补一次 */
     let layoutDirty = false;
     let progressKey = "";
@@ -1253,14 +1254,19 @@
 
     // ===== 生命周期 =====
     function syncAppTheme() {
-        appDark = resolveUiTheme(loadAppSettings().uiTheme) === "dark";
+        const settings = loadAppSettings();
+        appDark = resolveUiTheme(settings.uiTheme) === "dark";
+        appPalette = settings.uiPalette;
     }
 
     function onAppThemeChanged() {
         const before = appDark;
+        const beforePalette = appPalette;
         syncAppTheme();
-        // 多窗口下别的窗口每翻一页都会触发 storage 事件，深浅没变就不重排
-        if (appDark !== before) void relayoutAll();
+        // 原书预设的脚注颜色写在 iframe 内，配色变化时也要更新。
+        // 其它预设不依赖全局配色；无关 storage 事件仍不触发重排。
+        if (appDark !== before || (bookStyled && appPalette !== beforePalette))
+            void relayoutAll();
     }
 
     function onWindowKeydown(event: KeyboardEvent) {

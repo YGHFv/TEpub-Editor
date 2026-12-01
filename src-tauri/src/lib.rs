@@ -20,6 +20,21 @@ mod templates;
 mod toolbox;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn apply_startup_background(window: &tauri::WebviewWindow) {
+    // 首帧原生底色与前端 PALETTE_CANVAS_COLORS.warm 保持一致。
+    // Rust 读不到 localStorage：此处按系统主题使用默认暖灰；显式深浅色或
+    // classic 偏好由 app.html 首帧接管，再由 applyAppearance 同步原生底色。
+    // WebView 启动前仍可能短暂露出暖灰，安卓静态 splash 也有相同边界。
+    const CANVAS_LIGHT: Color = Color(0xf4, 0xf2, 0xef, 255);
+    const CANVAS_DARK: Color = Color(0x1b, 0x1a, 0x18, 255);
+    let dark = window
+        .theme()
+        .map(|theme| theme == tauri::Theme::Dark)
+        .unwrap_or(false);
+    let _ = window.set_background_color(Some(if dark { CANVAS_DARK } else { CANVAS_LIGHT }));
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn restore_primary_window(app: &tauri::AppHandle) {
     for label in ["toolbox", "main"] {
         if let Some(window) = app.get_webview_window(label) {
@@ -36,8 +51,10 @@ fn restore_primary_window(app: &tauri::AppHandle) {
             .inner_size(1200.0, 740.0)
             .min_inner_size(1200.0, 740.0)
             .center()
+            .visible(false)
             .build()
     {
+        apply_startup_background(&window);
         let _ = window.show();
         let _ = window.set_focus();
     }
@@ -66,9 +83,8 @@ pub fn run() {
             epub::sweep_stale_extractions(app.handle());
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
-                let app_bg = Some(Color(238, 244, 248, 255));
                 for window in app.webview_windows().values() {
-                    let _ = window.set_background_color(app_bg);
+                    apply_startup_background(window);
                 }
                 let show_item = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
                 let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
