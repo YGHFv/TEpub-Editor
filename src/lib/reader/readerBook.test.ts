@@ -1,7 +1,115 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { buildToc, collectSizes, type FileNode } from "./readerBook";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buildToc,
+  collectSizes,
+  openReaderBook,
+  type FileNode,
+} from "./readerBook";
 import type { WebEpubNavItem } from "$lib/webEpub";
+
+const native = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  acquire: vi.fn(),
+  release: vi.fn(),
+}));
+vi.mock("$lib/platform", () => ({ platform: { invoke: native.invoke } }));
+vi.mock("$lib/epubCache", () => ({
+  acquireEpub: native.acquire,
+  releaseEpub: native.release,
+}));
+
+describe("closing during book loading", () => {
+  beforeEach(() => {
+    native.invoke.mockReset();
+    native.acquire.mockReset();
+    native.release.mockReset();
+  });
+
+  it("does not acquire extraction after closing during preparation", async () => {
+    let finish!: (value: unknown) => void;
+    native.invoke.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const controller = new AbortController();
+    const opened = openReaderBook(
+      "source.epub",
+      vi.fn(),
+      "holder",
+      controller.signal,
+    );
+    controller.abort();
+    finish({ processedPath: "prepared.epub" });
+    await expect(opened).rejects.toMatchObject({ name: "AbortError" });
+    expect(native.acquire).not.toHaveBeenCalled();
+  });
+
+  it("releases an extraction that finishes after the view is destroyed", async () => {
+    native.invoke.mockResolvedValue({ processedPath: "prepared.epub" });
+    let finish!: (value: FileNode[]) => void;
+    native.acquire.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const controller = new AbortController();
+    const opened = openReaderBook(
+      "source.epub",
+      vi.fn(),
+      "holder",
+      controller.signal,
+    );
+    await vi.waitFor(() => expect(native.acquire).toHaveBeenCalled());
+    controller.abort();
+    finish([]);
+    await expect(opened).rejects.toMatchObject({ name: "AbortError" });
+    expect(native.release).toHaveBeenCalledExactlyOnceWith(
+      "prepared.epub",
+      "holder",
+    );
+  });
+
+  it("releases an extraction if closing while metadata is being read", async () => {
+    const encoder = new TextEncoder();
+    let finish!: (value: Uint8Array) => void;
+    native.invoke.mockImplementation(
+      async (command: string, args: { filePath: string }) => {
+        if (command === "prepare_epub_for_open")
+          return { processedPath: "prepared.epub" };
+        if (args.filePath === "META-INF/container.xml") {
+          return encoder.encode(
+            '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+          );
+        }
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    native.acquire.mockResolvedValue([]);
+    const controller = new AbortController();
+    const opened = openReaderBook(
+      "source.epub",
+      vi.fn(),
+      "holder",
+      controller.signal,
+    );
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    controller.abort();
+    finish(
+      encoder.encode(
+        '<package><metadata/><manifest><item id="ch" href="ch.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch"/></spine></package>',
+      ),
+    );
+    await expect(opened).rejects.toMatchObject({ name: "AbortError" });
+    expect(native.release).toHaveBeenCalledExactlyOnceWith(
+      "prepared.epub",
+      "holder",
+    );
+  });
+});
 
 const nav = (
   label: string,

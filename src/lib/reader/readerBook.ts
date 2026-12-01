@@ -134,12 +134,18 @@ export async function openReaderBook(
   sourcePath: string,
   onStage: (message: string) => void,
   holder: string,
+  signal?: AbortSignal,
 ): Promise<ReaderBook> {
+  signal?.throwIfAborted();
   onStage("正在解压 EPUB…");
   const epubPath = await prepareBook(sourcePath);
+  signal?.throwIfAborted();
   const tree = await acquireEpub<FileNode[]>(epubPath, holder);
   try {
-    return await buildReaderBook(epubPath, tree, onStage);
+    signal?.throwIfAborted();
+    const book = await buildReaderBook(epubPath, tree, onStage);
+    signal?.throwIfAborted();
+    return book;
   } catch (error) {
     // 拿到了解压缓存但后续解析失败：这里释放掉，否则页面拿不到 book 就没人归还持有权
     releaseEpub(epubPath, holder);

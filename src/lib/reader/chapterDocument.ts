@@ -151,6 +151,7 @@ function markedPaths(css: string): string[] {
 }
 
 export class ChapterBuilder {
+  private disposed = false;
   private readonly cssCache = new Map<string, Promise<string>>();
   private readonly blobUrls = new Map<string, string>();
   /** 每个资源被多少张「已缓存/在屏章节」引用；归零才 revoke */
@@ -160,6 +161,7 @@ export class ChapterBuilder {
 
   /** 书关闭时调用，释放所有 blob */
   dispose(): void {
+    this.disposed = true;
     for (const url of this.blobUrls.values()) URL.revokeObjectURL(url);
     this.blobUrls.clear();
     this.refCounts.clear();
@@ -186,14 +188,23 @@ export class ChapterBuilder {
   }
 
   private async readText(path: string): Promise<string | null> {
+    this.assertOpen();
     const result = await this.io.readTexts([path]);
+    this.assertOpen();
     return result[path] ?? null;
   }
 
+  private assertOpen(): void {
+    if (this.disposed) throw new Error("Reader is closed");
+  }
+
   private async ensureAssets(paths: string[]): Promise<void> {
+    this.assertOpen();
     const missing = [...new Set(paths)].filter((p) => !this.blobUrls.has(p));
     if (!missing.length) return;
     const data = await this.io.readBinaries(missing);
+    // dispose() may run while native I/O is pending. Never recreate blobs afterward.
+    this.assertOpen();
     for (const [path, bytes] of Object.entries(data)) {
       if (this.blobUrls.has(path)) continue;
       const blob = new Blob([bytes as BlobPart], { type: mimeForPath(path) });
@@ -321,6 +332,7 @@ export class ChapterBuilder {
     }
 
     await this.ensureAssets(assets);
+    this.assertOpen();
 
     // 只登记真的拿到 blob 的资源（读失败的会落到 MISSING_ASSET_URL，没有可释放的东西）
     const held = [...new Set(assets)].filter((p) => this.blobUrls.has(p));

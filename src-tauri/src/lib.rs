@@ -123,6 +123,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                epub::release_window_epubs(window.label());
+            }
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
                 if let WindowEvent::CloseRequested { api, .. } = event {

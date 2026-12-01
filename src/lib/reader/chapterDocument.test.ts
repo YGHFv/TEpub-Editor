@@ -163,13 +163,11 @@ describe("ChapterBuilder", () => {
   });
 
   it("inlines the primary stylesheet but drops alternate ones", async () => {
-    const { io, textCalls } = fakeIo(
-      {
-        "a.xhtml": `<html><head><link rel="stylesheet" href="day.css"/><link rel="stylesheet alternate" href="night.css"/></head><body><p>x</p></body></html>`,
-        "day.css": `body{color:#111}`,
-        "night.css": `body{color:#eee;background:#111}`,
-      },
-    );
+    const { io, textCalls } = fakeIo({
+      "a.xhtml": `<html><head><link rel="stylesheet" href="day.css"/><link rel="stylesheet alternate" href="night.css"/></head><body><p>x</p></body></html>`,
+      "day.css": `body{color:#111}`,
+      "night.css": `body{color:#eee;background:#111}`,
+    });
     const doc = parse((await new ChapterBuilder(io).build("a.xhtml")).html);
     const css = doc.querySelector("style")?.textContent ?? "";
     expect(css).toContain("#111");
@@ -310,6 +308,28 @@ describe("ChapterBuilder", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test-1");
   });
 
+  it("does not allocate late assets after the reader closes during a read", async () => {
+    let finishRead!: (data: Record<string, Uint8Array>) => void;
+    const readBinaries = vi.fn(
+      () =>
+        new Promise<Record<string, Uint8Array>>((resolve) => {
+          finishRead = resolve;
+        }),
+    );
+    const builder = new ChapterBuilder({
+      readTexts: async () => ({
+        "a.xhtml": '<html><body><img src="a.png"/></body></html>',
+      }),
+      readBinaries,
+    });
+    const pending = builder.build("a.xhtml");
+    await vi.waitFor(() => expect(readBinaries).toHaveBeenCalled());
+    builder.dispose();
+    finishRead({ "a.png": PNG });
+    await expect(pending).rejects.toThrow(/closed/i);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
   it("reports held assets and revokes a shared asset only when its last holder releases", async () => {
     const { io, binaryCalls } = fakeIo(
       {
@@ -325,9 +345,9 @@ describe("ChapterBuilder", () => {
     expect(a.assets.sort()).toEqual(["f.ttf", "only-a.png"]);
     expect(b.assets).toEqual(["f.ttf"]);
     // 字体 blob 的 URL 在 b 的样式里（b 只引用了字体），拿它做断言，不依赖编号顺序
-    const fontUrl = parse(b.html).querySelector("style")!.textContent!.match(
-      /blob:test-\d+/,
-    )![0];
+    const fontUrl = parse(b.html)
+      .querySelector("style")!
+      .textContent!.match(/blob:test-\d+/)![0];
 
     // a 离开缓存：独占的图片立刻释放，共享字体还被 b 持有
     builder.release(a.assets);

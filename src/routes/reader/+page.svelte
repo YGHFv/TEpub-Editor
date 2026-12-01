@@ -107,6 +107,7 @@
     let errorMsg = "";
     let unlistenPrepareStage: PlatformUnlisten | undefined;
     let destroyed = false;
+    const bookLoadController = new AbortController();
 
     // ===== 设置（写入 localStorage） =====
     const defaults = DEFAULT_READER_SETTINGS;
@@ -338,7 +339,8 @@
         const pending = builder!
             .build(spine[index].path)
             .catch((error: unknown): BuiltChapter => {
-                console.warn("章节加载失败:", spine[index].path, error);
+                if (!destroyed)
+                    console.warn("章节加载失败:", spine[index].path, error);
                 htmlCache.delete(index);
                 return { html: errorChapterHtml(spine[index].path), assets: [] };
             });
@@ -953,8 +955,20 @@
     }
 
     async function loadBook() {
+        if (destroyed) return;
         try {
-            book = await openReaderBook(bookSourcePath, setLoadingMessage, epubHolder);
+            const opened = await openReaderBook(
+                bookSourcePath,
+                setLoadingMessage,
+                epubHolder,
+                bookLoadController.signal,
+            );
+            // The component can disappear between the promise resolving and this continuation.
+            if (destroyed) {
+                releaseEpub(opened.epubPath, epubHolder);
+                return;
+            }
+            book = opened;
             builder = new ChapterBuilder(book.io);
             bookTitle = book.title;
             spine = book.spine;
@@ -969,6 +983,7 @@
             const start = parseSavedPosition(saved, spine.length);
             setLoadingMessage("渲染…");
             await tick();
+            if (destroyed) return;
             refreshLayout();
             // 上面刚按当前尺寸量过，加载期间 ResizeObserver 记下的脏标记已经过期
             layoutDirty = false;
@@ -981,6 +996,7 @@
                       : { spread: start.spread },
             );
         } catch (error) {
+            if (destroyed) return;
             console.error(error);
             // 手机形态才剥掉「Error: 」前缀（和 toastError 同一口径）
             errorMsg = isPhoneLayout()
@@ -990,7 +1006,11 @@
             loading = false;
             // 加载期间（含 goToChapter 落地前）窗口尺寸变过：现在能算了，补一次版式。
             // 视图若此刻被隐藏，留给激活回调补算（keepAliveView.isActive 分支）
-            if (layoutDirty && (!keepAliveView || keepAliveView.isActive())) {
+            if (
+                !destroyed &&
+                layoutDirty &&
+                (!keepAliveView || keepAliveView.isActive())
+            ) {
                 layoutDirty = false;
                 void relayoutAll();
             }
@@ -1356,15 +1376,21 @@
                 },
             )
             .then((unlisten) => {
-                unlistenPrepareStage = unlisten;
+                if (destroyed) unlisten();
+                else unlistenPrepareStage = unlisten;
             })
-            .finally(() => {
-                void loadBook();
+            .catch((error) => {
+                if (!destroyed)
+                    console.warn("EPUB preparation listener failed:", error);
+            })
+            .then(() => {
+                if (!destroyed) void loadBook();
             });
     });
 
     onDestroy(() => {
         destroyed = true;
+        bookLoadController.abort();
         navToken += 1;
         saveProgress();
         stopActivation?.();

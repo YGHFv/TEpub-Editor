@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process;
-use std::sync::Mutex;
+use std::sync::{atomic::AtomicBool, Arc, Mutex};
 use tempfile::TempDir;
 use zip::write::SimpleFileOptions;
 
@@ -18,6 +18,8 @@ pub(crate) struct EpubCache {
     /// 缓存被阅读器、编辑器、手机编辑器共用，谁都不能在别人还在用时把它删掉，
     /// 所以最后一个持有者 release 之后才真正丢弃 TempDir。
     pub(crate) holders: HashSet<String>,
+    /// 原生窗口销毁不会触发前端组件卸载；记录持有者所属的窗口生命周期。
+    pub(crate) window_holders: HashMap<String, Arc<AtomicBool>>,
 }
 
 impl EpubCache {
@@ -27,6 +29,7 @@ impl EpubCache {
             binary_cache: HashMap::new(),
             temp_dir: None,
             holders: HashSet::new(),
+            window_holders: HashMap::new(),
         }
     }
 }

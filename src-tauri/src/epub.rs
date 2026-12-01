@@ -1,9 +1,14 @@
 use fancy_regex::Regex;
+use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 use tauri::Emitter;
 use tempfile::TempDir;
 use walkdir::WalkDir;
@@ -24,6 +29,62 @@ use crate::mobile::mobile_is_meta_title;
 /// 单本 EPUB 解压后的体积上限：防 zip 炸弹（压缩包本身很小，解压后写满磁盘或 OOM）。
 /// 正常图文书最多几百 MB，2 GB 足够宽松。
 const MAX_EXTRACT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+// A new window with the same label gets its own lifetime. Pending extraction from
+// the old window must never register a holder against the replacement window.
+static EPUB_WINDOWS: Lazy<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+fn epub_window_lifetime(window: &tauri::WebviewWindow) -> Result<Arc<AtomicBool>, String> {
+    let lifetime = {
+        let mut windows = EPUB_WINDOWS.lock().map_err(|e| e.to_string())?;
+        windows
+            .entry(window.label().to_owned())
+            .or_insert_with(|| Arc::new(AtomicBool::new(true)))
+            .clone()
+    };
+    // Cover a command queued just before its native window was destroyed.
+    if window.is_visible().is_err() {
+        // Do not invalidate by label here: a replacement may already own it.
+        return Err("阅读窗口已关闭".to_string());
+    }
+    Ok(lifetime)
+}
+
+fn remove_closed_window_holders(caches: &mut HashMap<String, EpubCache>) -> Vec<EpubCache> {
+    let mut empty = Vec::new();
+    for (path, cache) in caches.iter_mut() {
+        let mut removed = false;
+        cache.window_holders.retain(|holder, lifetime| {
+            if lifetime.load(Ordering::SeqCst) {
+                return true;
+            }
+            cache.holders.remove(holder);
+            removed = true;
+            false
+        });
+        if removed && cache.holders.is_empty() {
+            empty.push(path.clone());
+        }
+    }
+    empty
+        .into_iter()
+        .filter_map(|path| caches.remove(&path))
+        .collect()
+}
+
+pub(crate) fn release_window_epubs(label: &str) {
+    if let Ok(mut windows) = EPUB_WINDOWS.lock() {
+        if let Some(lifetime) = windows.remove(label) {
+            lifetime.store(false, Ordering::SeqCst);
+        }
+    }
+    // Delete directories off the native event thread and outside the cache lock.
+    tauri::async_runtime::spawn_blocking(|| {
+        let removed = lock_epub_cache().map(|mut caches| remove_closed_window_holders(&mut caches));
+        drop(removed);
+    });
+}
 
 const CSS_FONT: &str = r#"@charset "utf-8";
 /*正文字体*/
@@ -1742,6 +1803,7 @@ pub async fn release_epub(epub_path: String, holder: String) -> Result<(), Strin
         let empty = match cache_guard.get_mut(&epub_path) {
             Some(cache) => {
                 cache.holders.remove(&holder);
+                cache.window_holders.remove(&holder);
                 cache.holders.is_empty()
             }
             None => false,
@@ -1788,10 +1850,12 @@ pub(crate) fn sweep_stale_extractions(app: &tauri::AppHandle) {
 #[tauri::command]
 pub async fn extract_epub(
     app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
     epub_path: String,
     holder: String,
 ) -> Result<Vec<EpubFileNode>, String> {
-    tauri::async_runtime::spawn_blocking(move || extract_epub_impl(app, epub_path, holder))
+    let lifetime = epub_window_lifetime(&window)?;
+    tauri::async_runtime::spawn_blocking(move || extract_epub_impl(app, epub_path, holder, lifetime))
         .await
         .map_err(|e| format!("解压 EPUB 任务失败: {}", e))?
 }
@@ -1825,7 +1889,11 @@ fn extract_epub_impl(
     app: tauri::AppHandle,
     epub_path: String,
     holder: String,
+    lifetime: Arc<AtomicBool>,
 ) -> Result<Vec<EpubFileNode>, String> {
+    if !lifetime.load(Ordering::SeqCst) {
+        return Err("阅读窗口已关闭".to_string());
+    }
     // 1. 检查是否已经有缓存且临时内容未关闭
     let existing_temp_path = {
         let cache_guard = lock_epub_cache()?;
@@ -2067,6 +2135,11 @@ fn extract_epub_impl(
     // 初始化全局缓存 (仅在新建时)
     {
         let mut cache_guard = lock_epub_cache()?;
+        // Cleanup and registration share this lock: destruction either prevents
+        // registration here, or removes this holder immediately afterward.
+        if !lifetime.load(Ordering::SeqCst) {
+            return Err("阅读窗口已关闭".to_string());
+        }
         // 已缓存的书不重新解压，但要登记本次调用方的持有权：
         // 否则先开的窗口关掉时会把后开窗口正在用的解压目录一起删掉
         let cache = cache_guard.entry(epub_path).or_insert_with(|| {
@@ -2074,6 +2147,7 @@ fn extract_epub_impl(
             fresh.temp_dir = _temp_dir_keep.take();
             fresh
         });
+        cache.window_holders.insert(holder.clone(), lifetime);
         cache.holders.insert(holder);
     }
 
@@ -2779,6 +2853,52 @@ pub async fn rename_epub_file(
 #[cfg(test)]
 mod multi_book_tests {
     use super::*;
+
+    #[test]
+    fn destroyed_window_releases_only_its_holders_and_last_close_deletes_files() {
+        let old_window = Arc::new(AtomicBool::new(true));
+        let other_window = Arc::new(AtomicBool::new(true));
+        let temp = tempfile::tempdir().unwrap();
+        let extracted = temp.path().to_owned();
+        fs::write(extracted.join("chapter.xhtml"), "shared chapter").unwrap();
+        let mut cache = EpubCache::new();
+        cache.temp_dir = Some(temp);
+        for (holder, lifetime) in [("reader", &old_window), ("editor", &other_window)] {
+            cache.holders.insert(holder.to_owned());
+            cache.window_holders.insert(holder.to_owned(), lifetime.clone());
+        }
+        let mut caches = HashMap::from([("shared.epub".to_owned(), cache)]);
+        old_window.store(false, Ordering::SeqCst);
+        assert!(remove_closed_window_holders(&mut caches).is_empty());
+        assert_eq!(caches["shared.epub"].holders.len(), 1);
+        assert!(caches["shared.epub"].holders.contains("editor"));
+        assert!(extracted.join("chapter.xhtml").is_file());
+        other_window.store(false, Ordering::SeqCst);
+        let removed = remove_closed_window_holders(&mut caches);
+        assert!(caches.is_empty());
+        assert!(extracted.exists()); // deletion happens after the lock is released
+        drop(removed);
+        assert!(!extracted.exists());
+    }
+
+    #[test]
+    fn delayed_window_cleanup_preserves_replacement_window_and_unrelated_caches() {
+        let closed = Arc::new(AtomicBool::new(false));
+        let replacement = Arc::new(AtomicBool::new(true));
+        let mut cache = EpubCache::new();
+        for (holder, lifetime) in [("old", closed), ("replacement", replacement)] {
+            cache.holders.insert(holder.to_owned());
+            cache.window_holders.insert(holder.to_owned(), lifetime);
+        }
+        let mut caches = HashMap::from([
+            ("shared.epub".to_owned(), cache),
+            ("unrelated.epub".to_owned(), EpubCache::new()),
+        ]);
+        assert!(remove_closed_window_holders(&mut caches).is_empty());
+        assert_eq!(caches.len(), 2);
+        assert_eq!(caches["shared.epub"].holders.len(), 1);
+        assert!(caches["shared.epub"].holders.contains("replacement"));
+    }
 
     #[test]
     fn edits_are_authoritative_and_unsafe_paths_never_modify_outside_files() {
